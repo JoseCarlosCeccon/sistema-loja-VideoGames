@@ -18,6 +18,14 @@ if ($Port8080Proc) {
 }
 
 Set-Location $BackendDir
+$WhatsAppEnv = Join-Path $Root 'whatsapp-service/.env'
+if (Test-Path -LiteralPath $WhatsAppEnv) {
+    foreach ($line in Get-Content -LiteralPath $WhatsAppEnv) {
+        if ($line -match '^(WHATSAPP_ENABLED|WHATSAPP_SECRET|WHATSAPP_URL)=(.*)$') {
+            [Environment]::SetEnvironmentVariable($Matches[1], $Matches[2].Trim(), 'Process')
+        }
+    }
+}
 Write-Host "Backend Acao Games" -ForegroundColor Cyan
 
 if (Test-Path $BackendJar) {

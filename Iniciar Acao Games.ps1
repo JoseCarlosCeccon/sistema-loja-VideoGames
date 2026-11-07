@@ -29,23 +29,17 @@ function Test-Port {
 
 Write-Host "Iniciando Acao Games..." -ForegroundColor Cyan
 
-if (Test-Port 8080) {
-    Write-Host "Backend ja esta rodando em http://localhost:8080" -ForegroundColor Yellow
-} else {
-    Start-Process -FilePath powershell.exe `
-        -ArgumentList "-NoExit -ExecutionPolicy Bypass -File `"$BackendScript`"" `
-        -WorkingDirectory $Root `
-        -WindowStyle Normal
-}
+# Reiniciar pelo atalho deve carregar o JAR e a configuracao atuais.
+# Os scripts individuais encerram os processos anteriores das respectivas portas.
+Start-Process -FilePath powershell.exe `
+    -ArgumentList "-NoExit -ExecutionPolicy Bypass -File `"$BackendScript`"" `
+    -WorkingDirectory $Root `
+    -WindowStyle Normal
 
-if (Test-Port 5173) {
-    Write-Host "Frontend ja esta rodando em $AppUrl" -ForegroundColor Yellow
-} else {
-    Start-Process -FilePath powershell.exe `
-        -ArgumentList "-NoExit -ExecutionPolicy Bypass -File `"$FrontendScript`"" `
-        -WorkingDirectory $Root `
-        -WindowStyle Normal
-}
+Start-Process -FilePath powershell.exe `
+    -ArgumentList "-NoExit -ExecutionPolicy Bypass -File `"$FrontendScript`"" `
+    -WorkingDirectory $Root `
+    -WindowStyle Normal
 
 Write-Host "Abrindo navegador em $AppUrl..." -ForegroundColor Cyan
 Start-Sleep -Seconds 8

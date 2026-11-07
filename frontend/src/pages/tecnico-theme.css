@@ -1,0 +1,146 @@
+/* Paleta fornecida pelo usuário, restrita à área técnica. */
+.technician-shell.tm-light {
+  --card: #ffffff;
+  --ring: #3b82f6;
+  --input: #e5e7eb;
+  --muted: #f9fafb;
+  --accent: #e0f2fe;
+  --border: #e5e7eb;
+  --radius: 0.375rem;
+  --chart-1: #3b82f6;
+  --chart-2: #2563eb;
+  --chart-3: #1d4ed8;
+  --chart-4: #1e40af;
+  --chart-5: #1e3a8a;
+  --popover: #ffffff;
+  --primary: #3b82f6;
+  --sidebar: #f9fafb;
+  --font-mono: 'JetBrains Mono', monospace;
+  --font-sans: Inter, sans-serif;
+  --secondary: #f3f4f6;
+  --background: #ffffff;
+  --font-serif: 'Source Serif 4', serif;
+  --foreground: #333333;
+  --destructive: #ef4444;
+  --sidebar-ring: #3b82f6;
+  --sidebar-accent: #e0f2fe;
+  --sidebar-border: #e5e7eb;
+  --card-foreground: #333333;
+  --sidebar-primary: #3b82f6;
+  --muted-foreground: #6b7280;
+  --accent-foreground: #1e3a8a;
+  --popover-foreground: #333333;
+  --primary-foreground: #ffffff;
+  --sidebar-foreground: #333333;
+  --secondary-foreground: #4b5563;
+  --destructive-foreground: #ffffff;
+  --sidebar-accent-foreground: #1e3a8a;
+  --sidebar-primary-foreground: #ffffff;
+}
+
+.technician-shell.tm-dark {
+  --card: #262626;
+  --ring: #3b82f6;
+  --input: #404040;
+  --muted: #1f1f1f;
+  --accent: #1e3a8a;
+  --border: #404040;
+  --radius: 0.375rem;
+  --chart-1: #60a5fa;
+  --chart-2: #3b82f6;
+  --chart-3: #2563eb;
+  --chart-4: #1d4ed8;
+  --chart-5: #1e40af;
+  --popover: #262626;
+  --primary: #3b82f6;
+  --sidebar: #171717;
+  --font-mono: 'JetBrains Mono', monospace;
+  --font-sans: Inter, sans-serif;
+  --font-serif: 'Source Serif 4', serif;
+  --secondary: #262626;
+  --background: #171717;
+  --foreground: #e5e5e5;
+  --destructive: #ef4444;
+  --sidebar-ring: #3b82f6;
+  --sidebar-accent: #1e3a8a;
+  --sidebar-border: #404040;
+  --card-foreground: #e5e5e5;
+  --sidebar-primary: #3b82f6;
+  --muted-foreground: #a3a3a3;
+  --accent-foreground: #bfdbfe;
+  --popover-foreground: #e5e5e5;
+  --primary-foreground: #ffffff;
+  --sidebar-foreground: #e5e5e5;
+  --secondary-foreground: #e5e5e5;
+  --destructive-foreground: #ffffff;
+  --sidebar-accent-foreground: #bfdbfe;
+  --sidebar-primary-foreground: #ffffff;
+}
+
+/* O projeto usa CSS comum; os tokens são consumidos diretamente, sem Tailwind. */
+.technician-shell.tm-light,
+.technician-shell.tm-dark {
+  --tm-bg: var(--background);
+  --tm-card: var(--card);
+  --tm-text: var(--foreground);
+  --tm-muted: var(--muted-foreground);
+  --tm-border: var(--border);
+  --tm-accent: var(--primary);
+  --tm-input: var(--muted);
+  color-scheme: light;
+  font-family: var(--font-sans);
+}
+.technician-shell.tm-dark { color-scheme: dark; }
+
+.technician-shell .tm-header { background: var(--sidebar); border-color: var(--sidebar-border); }
+.technician-shell .tm-primary { background: var(--primary); border-color: var(--primary); color: var(--primary-foreground); }
+.technician-shell .tm-secondary { background: var(--secondary); color: var(--secondary-foreground); }
+.technician-shell .tm-theme { background: var(--secondary); color: var(--secondary-foreground); }
+.technician-shell .tm-eyebrow { color: var(--accent-foreground); }
+.technician-shell .tm-tabs button.active { background: var(--accent); color: var(--accent-foreground); border-color: var(--primary); }
+.technician-shell .tm-tabs button > span { background: var(--secondary); color: var(--secondary-foreground); }
+.technician-shell .tm-tabs button:hover { background: var(--muted); }
+.technician-shell .tm-tabs button.active:hover { background: var(--accent); }
+.technician-shell .tm-summary > div { background: var(--muted); }
+.technician-shell .tm-fields input,
+.technician-shell .tm-fields textarea { background: var(--background); border-color: var(--input); }
+.technician-shell input::placeholder,
+.technician-shell textarea::placeholder { color: var(--muted-foreground); opacity: 1; }
+.technician-shell .tm-stock-icon { background: var(--accent); color: var(--accent-foreground); }
+.technician-shell .tm-reported { background: var(--muted); }
+.technician-shell .tm-feedback.tm-error { background: var(--destructive); color: var(--destructive-foreground); border-color: var(--destructive); }
+.technician-shell .tm-feedback.tm-success { background: var(--accent); color: var(--accent-foreground); border-color: var(--primary); }
+
+.technician-shell .tm-order,
+.technician-shell .tm-detail,
+.technician-shell .tm-stock-item,
+.technician-shell .tm-summary > div,
+.technician-shell .tm-button,
+.technician-shell .tm-theme,
+.technician-shell .tm-brand img,
+.technician-shell .tm-search,
+.technician-shell .tm-status-filter select,
+.technician-shell .tm-stock-icon,
+.technician-shell .tm-fields input,
+.technician-shell .tm-fields textarea,
+.technician-shell .tm-ready-confirm,
+.technician-shell .tm-feedback,
+.technician-shell .tm-empty { border-radius: var(--radius); }
+.technician-shell .tm-reported { border-radius: 0 var(--radius) var(--radius) 0; }
+
+.technician-shell .user-menu__trigger { background: var(--secondary); border-color: var(--border); color: var(--foreground); border-radius: var(--radius); }
+.technician-shell .user-menu__trigger:hover,
+.technician-shell .user-menu__trigger--open { background: var(--accent); border-color: var(--ring); }
+.technician-shell .user-menu__avatar { background: var(--sidebar-accent); color: var(--sidebar-accent-foreground); border-color: var(--sidebar-border); }
+.technician-shell .user-menu__chevron { color: var(--muted-foreground); }
+.technician-shell .user-menu__dropdown { background: var(--popover); color: var(--popover-foreground); border-color: var(--border); border-radius: var(--radius); }
+.technician-shell .user-menu__identity { border-color: var(--border); }
+.technician-shell .user-menu__identity strong { color: var(--popover-foreground); }
+.technician-shell .user-menu__identity span { color: var(--muted-foreground); }
+.technician-shell .user-menu__logout { color: var(--secondary-foreground); border-radius: var(--radius); }
+.technician-shell .user-menu__logout:hover { background: var(--destructive); color: var(--destructive-foreground); }
+.technician-shell button:focus-visible,
+.technician-shell input:focus-visible,
+.technician-shell select:focus-visible,
+.technician-shell textarea:focus-visible { outline-color: var(--ring); }
+.technician-shell .tm-search:focus-within { outline-color: var(--ring); }

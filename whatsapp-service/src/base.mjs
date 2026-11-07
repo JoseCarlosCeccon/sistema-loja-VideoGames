@@ -1,0 +1,13 @@
+import {DatabaseSync} from 'node:sqlite';
+export function normalizePhone(value){let p=String(value||'').replace(/\D/g,'');if(p.length===10||p.length===11)p='55'+p;if(!/^55\d{10,11}$/.test(p))throw Error('Telefone brasileiro invalido');return p;}
+export function renderMessage(e,t){
+ const defaults={ORCAMENTO:'Olá, {cliente}! Aqui é da Ação Games.\nOrçamento da OS #{os} — {equipamento}\nDiagnóstico: {diagnostico}\nServiço: {servico}\nValor: R$ {valor}\nResponda esta mensagem para falar com o atendimento.',PRONTO:'Olá, {cliente}! Seu aparelho {equipamento}, OS #{os}, está pronto. Entre em contato com a Ação Games para combinar a retirada.'};
+ if(!defaults[e.type])throw Error('Tipo de aviso invalido');return (t[e.type]||defaults[e.type]).replace(/\{(cliente|os|equipamento|diagnostico|servico|valor)\}/g,(_,key)=>String(e[key]??''));
+}
+export function createQueue(file){const db=new DatabaseSync(file);db.exec("PRAGMA journal_mode=WAL; CREATE TABLE IF NOT EXISTS queue(id INTEGER PRIMARY KEY, event_key TEXT UNIQUE NOT NULL,payload TEXT NOT NULL,status TEXT NOT NULL DEFAULT 'PENDENTE',message_id TEXT,created INTEGER NOT NULL); UPDATE queue SET status='INCERTO' WHERE status='PROCESSANDO'");return {
+ add(e){if(typeof e.key!=='string'||e.key.length>200)throw Error('Chave invalida');const phone=normalizePhone(e.phone);renderMessage(e,{});db.prepare('INSERT OR IGNORE INTO queue(event_key,payload,created) VALUES(?,?,?)').run(e.key,JSON.stringify({...e,phone}),Date.now());},
+ count(){return db.prepare('SELECT COUNT(*) AS n FROM queue').get().n},
+ summary(){return db.prepare('SELECT status,COUNT(*) AS quantidade FROM queue GROUP BY status').all()},
+ claim(){db.prepare("UPDATE queue SET status='EXPIRADO' WHERE status='PENDENTE' AND created<?").run(Date.now()-86400000);const j=db.prepare("SELECT * FROM queue WHERE status='PENDENTE' ORDER BY id LIMIT 1").get();if(!j)return null;const r=db.prepare("UPDATE queue SET status='PROCESSANDO' WHERE id=? AND status='PENDENTE'").run(j.id);return r.changes?{id:j.id,event:JSON.parse(j.payload)}:null},
+ finish(id,status,messageId){if(!['ENVIADO','INCERTO','BLOQUEADO'].includes(status))throw Error('Status invalido');db.prepare("UPDATE queue SET status=?,message_id=? WHERE id=? AND status='PROCESSANDO'").run(status,messageId,id)},close(){db.close()}
+};}

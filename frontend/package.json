@@ -6,7 +6,7 @@
   "scripts": {
     "dev": "vite",
     "build": "vite build",
-    "test": "node scripts/test-table-sorting.mjs",
+    "test": "node scripts/test-table-sorting.mjs && node scripts/test-tecnico.mjs",
     "preview": "vite preview"
   },
   "dependencies": {

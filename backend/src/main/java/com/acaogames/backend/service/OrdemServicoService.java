@@ -29,6 +29,7 @@ import org.springframework.transaction.annotation.Transactional;
 
 @Service
 public class OrdemServicoService {
+    @org.springframework.beans.factory.annotation.Autowired private WhatsAppOutbox whatsAppOutbox;
 
     private static final Set<String> FORMAS_PAGAMENTO = new HashSet<String>(Arrays.asList(
             "DINHEIRO",
@@ -69,16 +70,18 @@ public class OrdemServicoService {
                 .orElseThrow(notFound("Ordem de servico nao encontrada."));
     }
 
+    @Transactional
     public OrdemServico criar(OrdemServicoRequest request) {
         OrdemServico ordemServico = new OrdemServico();
         preencherOrdemServico(ordemServico, request);
-        return ordemServicoRepository.create(ordemServico);
+        OrdemServico salva=ordemServicoRepository.create(ordemServico); whatsAppOutbox.register(salva); return salva;
     }
 
+    @Transactional
     public OrdemServico atualizar(Long idOrdemServico, OrdemServicoRequest request) {
         OrdemServico ordemServico = buscar(idOrdemServico);
         preencherOrdemServico(ordemServico, request);
-        return ordemServicoRepository.update(ordemServico);
+        OrdemServico salva=ordemServicoRepository.update(ordemServico); whatsAppOutbox.register(salva); return salva;
     }
 
     public void remover(Long idOrdemServico) {

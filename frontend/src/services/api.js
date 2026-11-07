@@ -1,4 +1,10 @@
-const API_URL = import.meta.env.VITE_API_URL || "/api";
+// A URL local configurada antes apontava para o próprio telefone no Wi-Fi.
+// O proxy do frontend mantém o backend acessível pela mesma origem.
+const API_URL = resolveApiUrl(import.meta.env.VITE_API_URL);
+function resolveApiUrl(configured) {
+  if (!configured || /^https?:\/\/(localhost|127\.0\.0\.1)(:\d+)?\/api\/?$/.test(configured)) return "/api";
+  return configured;
+}
 const DEFAULT_TIMEOUT_MS = 15000;
 export const AUTH_STORAGE_KEY = "acao-games-auth-user";
 export const AUTH_REJECTED_EVENT = "acao-games-auth-rejected";
@@ -45,7 +51,7 @@ async function request(path, options = {}) {
 
     if (!response.ok) {
       const message = payload?.details || payload?.message || "Falha ao processar a requisicao.";
-      if (path !== "/usuarios/login" && (response.status === 401 || response.status === 403)) {
+      if (path !== "/usuarios/login" && response.status === 401) {
         notifyAuthRejected(response.status, message);
       }
 

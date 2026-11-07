@@ -1,0 +1,14 @@
+import assert from 'node:assert/strict';
+import {canBudget,canReady,filterOrders} from '../src/utils/tecnico.js';
+assert.equal(canBudget('EM_ANALISE'),true);
+for(const status of ['APROVADO','EM_MANUTENCAO','PRONTO','ENTREGUE','CANCELADO']) assert.equal(canBudget(status),false);
+assert.equal(canReady('APROVADO'),true);
+assert.equal(canReady('EM_MANUTENCAO'),true);
+for(const status of ['RECEBIDO','AGUARDANDO_APROVACAO','NAO_AUTORIZADO','PRONTO','ENTREGUE']) assert.equal(canReady(status),false);
+const orders=[{idOrdemServico:1,clienteNome:'José',equipamento:'Sony PS5',numeroSerie:'ABC',status:'EM_ANALISE'}, {idOrdemServico:2,clienteNome:'Ana',status:'ENTREGUE'}];
+assert.equal(filterOrders(orders,'jose','abertas').length,1);
+assert.equal(filterOrders(orders,'abc','abertas').length,1);
+assert.equal(filterOrders(orders,'','abertas').length,1);
+assert.equal(filterOrders(orders,'','todas').length,2);
+assert.equal(filterOrders(orders,'2','todas')[0].clienteNome,'Ana');
+console.log('Fluxo e busca da área técnica: cenários aprovados.');

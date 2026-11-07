@@ -47,6 +47,8 @@ public class SecurityConfig {
                 .authorizeRequests()
                 .antMatchers(HttpMethod.OPTIONS, "/**").permitAll()
                 .antMatchers(HttpMethod.POST, "/api/usuarios/login").permitAll()
+                .antMatchers("/api/tecnico/**").hasAnyRole("TECNICO", "ADMINISTRADOR")
+                .antMatchers("/api/**").access("isAuthenticated() and !hasRole('TECNICO')")
                 .anyRequest().authenticated();
 
         http.addFilterBefore(authTokenFilter, UsernamePasswordAuthenticationFilter.class);

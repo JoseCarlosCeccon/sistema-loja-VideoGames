@@ -25,6 +25,7 @@ const ClientesPage = lazy(() => import("./pages/Clientes"));
 const EquipamentosPage = lazy(() => import("./pages/Equipamentos"));
 const EstoquePage = lazy(() => import("./pages/Estoque"));
 const RelatoriosPage = lazy(() => import("./pages/Relatorios"));
+const TecnicoPage = lazy(() => import("./pages/Tecnico"));
 
 const navItems = [
   { id: "dashboard", label: "Home", icon: <SvgIcon src={homeIcon} size={14} /> },
@@ -166,7 +167,7 @@ function App() {
   }, []);
 
   useEffect(() => {
-    if (authUser) {
+    if (authUser && authUser.perfil !== "TECNICO") {
       loadDashboard();
       return;
     }
@@ -801,6 +802,13 @@ function App() {
 
   if (!authUser) {
     return <LoginPage message={authNotice} onAuthenticated={handleAuthenticated} />;
+  }
+
+  if (authUser.perfil === "TECNICO") {
+    return <Suspense fallback={<div className="empty-state">Carregando área do técnico...</div>}>
+      <TecnicoPage user={authUser} onLogout={handleLogout} themeMode={themeMode}
+        onToggleTheme={() => setThemeMode(current => current === "light" ? "dark" : "light")} />
+    </Suspense>;
   }
 
   return (

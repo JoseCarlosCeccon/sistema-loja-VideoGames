@@ -15,6 +15,16 @@ import org.springframework.web.bind.annotation.RestControllerAdvice;
 @RestControllerAdvice
 public class ApiExceptionHandler {
 
+    @ExceptionHandler(org.springframework.web.HttpRequestMethodNotSupportedException.class)
+    public ResponseEntity<Map<String, Object>> handleMethodNotAllowed(Exception exception) {
+        return buildResponse(HttpStatus.METHOD_NOT_ALLOWED, "Operacao nao permitida neste recurso.", null);
+    }
+
+    @ExceptionHandler(ConflitoEdicaoException.class)
+    public ResponseEntity<Map<String, Object>> handleEditConflict(ConflitoEdicaoException exception) {
+        return buildResponse(HttpStatus.CONFLICT, exception.getMessage(), null);
+    }
+
     @ExceptionHandler(ResourceNotFoundException.class)
     public ResponseEntity<Map<String, Object>> handleNotFound(ResourceNotFoundException exception) {
         return buildResponse(HttpStatus.NOT_FOUND, exception.getMessage(), null);

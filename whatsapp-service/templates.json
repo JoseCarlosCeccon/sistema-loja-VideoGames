@@ -1,0 +1,4 @@
+{
+  "ORCAMENTO": "Olá, {cliente}! Aqui é da Ação Games.\nOS #{os} — {equipamento}\nDiagnóstico: {diagnostico}\nServiço proposto: {servico}\nValor do orçamento: R$ {valor}\nResponda para falar com o atendimento e confirmar sua decisão.",
+  "PRONTO": "Olá, {cliente}! Seu aparelho {equipamento}, OS #{os}, está pronto. Entre em contato com a Ação Games para combinar a retirada."
+}
