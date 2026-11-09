@@ -235,9 +235,9 @@ CREATE INDEX IF NOT EXISTS idx_estoque_produto ON movimentacao_estoque(id_produt
 
 INSERT INTO usuario_sistema (nome, login, senha, perfil, ativo) VALUES
 ('Administrador Geral', 'admin', '123456', 'ADMINISTRADOR', TRUE),
-('Atendente Padrao', 'atendente', '123456', 'ATENDENTE', TRUE),
-('Tecnico Padrao', 'tecnico', '123456', 'TECNICO', TRUE),
-('Financeiro Padrao', 'financeiro', '123456', 'FINANCEIRO', TRUE);
+('Atendente Padrão', 'atendente', '123456', 'ATENDENTE', TRUE),
+('Técnico Padrão', 'técnico', '123456', 'TECNICO', TRUE),
+('Financeiro Padrão', 'financeiro', '123456', 'FINANCEIRO', TRUE);
 
 INSERT INTO cliente (nome, telefone, cpf, endereco, email, observacoes) VALUES
 ('Joao Silva', '(28) 99999-1111', '123.456.789-00', 'Rua das Flores, 100', 'joao@email.com', 'Cliente frequente'),
@@ -274,10 +274,10 @@ INSERT INTO equipamento (marca, tipo_equipamento, modelo, descricao) VALUES
 
 INSERT INTO produto (nome, categoria, descricao, quantidade_estoque, estoque_minimo, valor_compra, valor_venda, valor_venda_vista, valor_venda_prazo) VALUES
 ('Cabo HDMI 2.0', 'Acessorio', 'Cabo HDMI para consoles', 20, 5, 15.00, 35.00, 35.00, 40.00),
-('Fonte PS4 Slim', 'Peca', 'Fonte compativel com PlayStation 4 Slim', 5, 2, 120.00, 220.00, 220.00, 250.00),
-('Pasta termica', 'Insumo', 'Pasta termica para manutencao de consoles', 15, 3, 20.00, 45.00, 45.00, 50.00),
-('Analogico DualShock 4', 'Peca', 'Analogico para controle PS4', 12, 4, 12.00, 35.00, 35.00, 40.00),
-('Botao RB Xbox Series', 'Peca', 'Botao RB para controle Xbox Series', 8, 2, 8.00, 25.00, 25.00, 30.00),
+('Fonte PS4 Slim', 'Peca', 'Fonte compatível com PlayStation 4 Slim', 5, 2, 120.00, 220.00, 220.00, 250.00),
+('Pasta térmica', 'Insumo', 'Pasta térmica para manutenção de consoles', 15, 3, 20.00, 45.00, 45.00, 50.00),
+('Analógico DualShock 4', 'Peca', 'Analógico para controle PS4', 12, 4, 12.00, 35.00, 35.00, 40.00),
+('Botão RB Xbox Series', 'Peca', 'Botão RB para controle Xbox Series', 8, 2, 8.00, 25.00, 25.00, 30.00),
 ('Conector HDMI PS4', 'Peca', 'Conector HDMI para placa de PS4', 6, 2, 18.00, 60.00, 60.00, 70.00),
 ('Controle PS4 Usado', 'Produto', 'Controle PS4 usado revisado', 4, 1, 90.00, 180.00, 180.00, 210.00),
 ('Controle Xbox Usado', 'Produto', 'Controle Xbox usado revisado', 3, 1, 100.00, 200.00, 200.00, 230.00),
@@ -289,22 +289,22 @@ INSERT INTO ordem_servico (
     problema_relatado, status, diagnostico, servico_realizado, valor_servico,
     data_saida, garantia_dias, observacoes
 ) VALUES
-(1, 3, 2, 'PS4SLIM-ABC123', 'Preto', '2026-05-01', 'Console liga, mas nao aparece imagem na TV.', 'ENTREGUE', 'Conector HDMI danificado.', 'Troca do conector HDMI e limpeza interna.', 250.00, '2026-05-04', 90, 'Cliente retirou e testou na loja.'),
-(2, 5, 2, 'PS5-XYZ987', 'Branco', '2026-05-02', 'PS5 esquenta muito e desliga.', 'PRONTO', 'Acumulo de poeira e pasta termica ressecada.', 'Limpeza interna e troca de pasta termica.', 180.00, NULL, 0, 'Aguardando retirada.'),
-(3, 11, 2, 'XONE-S-456DEF', 'Branco', '2026-05-03', 'Xbox desliga sozinho apos alguns minutos.', 'EM_MANUTENCAO', 'Fonte com instabilidade.', NULL, NULL, NULL, 0, 'Tecnico aguardando peca.'),
-(4, 20, 2, 'NSW-789GHI', 'Cinza', '2026-05-05', 'Nintendo Switch nao carrega.', 'AGUARDANDO_APROVACAO', 'Possivel defeito no conector de carga.', NULL, NULL, NULL, 0, 'Orcamento enviado ao cliente.'),
-(5, 7, 2, 'DS4-111AAA', 'Preto', '2026-05-06', 'Controle com analogico puxando para esquerda.', 'ENTREGUE', 'Drift no analogico esquerdo.', 'Troca do analogico esquerdo.', 90.00, '2026-05-07', 30, 'Garantia de 30 dias.');
+(1, 3, 2, 'PS4SLIM-ABC123', 'Preto', '2026-05-01', 'Console liga, mas não aparece imagem na TV.', 'ENTREGUE', 'Conector HDMI danificado.', 'Troca do conector HDMI e limpeza interna.', 250.00, '2026-05-04', 90, 'Cliente retirou e testou na loja.'),
+(2, 5, 2, 'PS5-XYZ987', 'Branco', '2026-05-02', 'PS5 esquenta muito e desliga.', 'PRONTO', 'Acúmulo de poeira e pasta térmica ressecada.', 'Limpeza interna e troca de pasta térmica.', 180.00, NULL, 0, 'Aguardando retirada.'),
+(3, 11, 2, 'XONE-S-456DEF', 'Branco', '2026-05-03', 'Xbox desliga sozinho após alguns minutos.', 'EM_MANUTENCAO', 'Fonte com instabilidade.', NULL, NULL, NULL, 0, 'Técnico aguardando peça.'),
+(4, 20, 2, 'NSW-789GHI', 'Cinza', '2026-05-05', 'Nintendo Switch não carrega.', 'AGUARDANDO_APROVACAO', 'Possível defeito no conector de carga.', NULL, NULL, NULL, 0, 'Orçamento enviado ao cliente.'),
+(5, 7, 2, 'DS4-111AAA', 'Preto', '2026-05-06', 'Controle com analógico puxando para esquerda.', 'ENTREGUE', 'Drift no analógico esquerdo.', 'Troca do analógico esquerdo.', 90.00, '2026-05-07', 30, 'Garantia de 30 dias.');
 
 INSERT INTO orcamento (id_ordem_servico, descricao, valor_estimado, data_orcamento, status_orcamento, observacoes) VALUES
 (1, 'Troca do conector HDMI e limpeza interna.', 250.00, '2026-05-02', 'APROVADO', 'Cliente aprovou via WhatsApp.'),
-(2, 'Limpeza completa e troca de pasta termica.', 180.00, '2026-05-03', 'APROVADO', 'Cliente autorizou o servico.'),
-(3, 'Troca da fonte interna.', 320.00, '2026-05-04', 'APROVADO', 'Peca em separacao.'),
+(2, 'Limpeza completa e troca de pasta térmica.', 180.00, '2026-05-03', 'APROVADO', 'Cliente autorizou o serviço.'),
+(3, 'Troca da fonte interna.', 320.00, '2026-05-04', 'APROVADO', 'Peça em separação.'),
 (4, 'Troca ou reparo do conector de carga.', 210.00, '2026-05-05', 'PENDENTE', 'Aguardando retorno do cliente.'),
-(5, 'Troca do analogico esquerdo.', 90.00, '2026-05-06', 'APROVADO', NULL);
+(5, 'Troca do analógico esquerdo.', 90.00, '2026-05-06', 'APROVADO', NULL);
 
 INSERT INTO garantia (id_ordem_servico, data_inicio, data_fim, tempo_garantia_dias, descricao, status) VALUES
-(1, '2026-05-04', '2026-08-02', 90, 'Garantia do servico de troca do HDMI.', 'ATIVA'),
-(5, '2026-05-07', '2026-06-06', 30, 'Garantia do analogico substituido.', 'ATIVA');
+(1, '2026-05-04', '2026-08-02', 90, 'Garantia do serviço de troca do HDMI.', 'ATIVA'),
+(5, '2026-05-07', '2026-06-06', 30, 'Garantia do analógico substituído.', 'ATIVA');
 
 INSERT INTO item_servico (id_ordem_servico, id_produto, quantidade, valor_unitario, subtotal) VALUES
 (1, 6, 1, 60.00, 60.00),
@@ -315,7 +315,7 @@ INSERT INTO item_servico (id_ordem_servico, id_produto, quantidade, valor_unitar
 INSERT INTO venda (id_cliente, data_venda, valor_total, forma_pagamento, observacoes) VALUES
 (1, '2026-05-04', 35.00, 'PIX', 'Venda de cabo HDMI junto com retirada do console.'),
 (4, '2026-05-05', 210.00, 'CARTAO_DEBITO', 'Venda de controle usado e cabo USB-C.'),
-(NULL, '2026-05-08', 30.00, 'DINHEIRO', 'Venda balcao sem cadastro de cliente.');
+(NULL, '2026-05-08', 30.00, 'DINHEIRO', 'Venda balcão sem cadastro de cliente.');
 
 INSERT INTO item_venda (id_venda, id_produto, quantidade, valor_unitario, subtotal) VALUES
 (1, 1, 1, 35.00, 35.00),
@@ -334,10 +334,10 @@ INSERT INTO movimentacao_estoque (id_produto, id_usuario, tipo, quantidade, data
 (8, 1, 'ENTRADA', 3, '2026-05-01 09:10:00', 'Produto usado revisado para venda', NULL),
 (9, 1, 'ENTRADA', 18, '2026-05-01 09:20:00', 'Compra inicial de estoque', NULL),
 (10, 1, 'ENTRADA', 5, '2026-05-01 09:30:00', 'Compra inicial de estoque', NULL),
-(6, 3, 'SAIDA', 1, '2026-05-04 15:00:00', 'Uso em ordem de servico', 'Usado na OS 1'),
-(3, 3, 'SAIDA', 1, '2026-05-04 15:05:00', 'Uso em ordem de servico', 'Usado na OS 1'),
-(3, 3, 'SAIDA', 1, '2026-05-06 11:00:00', 'Uso em ordem de servico', 'Usado na OS 2'),
-(4, 3, 'SAIDA', 1, '2026-05-07 10:00:00', 'Uso em ordem de servico', 'Usado na OS 5'),
+(6, 3, 'SAIDA', 1, '2026-05-04 15:00:00', 'Uso em ordem de serviço', 'Usado na OS 1'),
+(3, 3, 'SAIDA', 1, '2026-05-04 15:05:00', 'Uso em ordem de serviço', 'Usado na OS 1'),
+(3, 3, 'SAIDA', 1, '2026-05-06 11:00:00', 'Uso em ordem de serviço', 'Usado na OS 2'),
+(4, 3, 'SAIDA', 1, '2026-05-07 10:00:00', 'Uso em ordem de serviço', 'Usado na OS 5'),
 (1, 2, 'SAIDA', 1, '2026-05-04 17:10:00', 'Venda de produto', 'Venda 1'),
 (7, 2, 'SAIDA', 1, '2026-05-05 14:30:00', 'Venda de produto', 'Venda 2'),
 (9, 2, 'SAIDA', 2, '2026-05-08 10:15:00', 'Venda de produto', 'Vendas 2 e 3');
@@ -349,7 +349,7 @@ INSERT INTO movimento_caixa (
 (4, NULL, 1, 'ENTRADA', 'Pagamento da OS 1 - Troca de HDMI PS4 Slim', 250.00, '2026-05-04 17:00:00', 'PIX', 'SERVICO'),
 (4, 1, NULL, 'ENTRADA', 'Venda 1 - Cabo HDMI', 35.00, '2026-05-04 17:10:00', 'PIX', 'VENDA'),
 (4, 2, NULL, 'ENTRADA', 'Venda 2 - Controle PS4 usado e cabo USB-C', 210.00, '2026-05-05 14:30:00', 'CARTAO_DEBITO', 'VENDA'),
-(4, NULL, 5, 'ENTRADA', 'Pagamento da OS 5 - Troca de analogico DualShock 4', 90.00, '2026-05-07 10:20:00', 'DINHEIRO', 'SERVICO'),
+(4, NULL, 5, 'ENTRADA', 'Pagamento da OS 5 - Troca de analógico DualShock 4', 90.00, '2026-05-07 10:20:00', 'DINHEIRO', 'SERVICO'),
 (4, 3, NULL, 'ENTRADA', 'Venda 3 - Cabo USB-C', 30.00, '2026-05-08 10:15:00', 'DINHEIRO', 'VENDA'),
-(4, NULL, NULL, 'SAIDA', 'Compra de pecas para estoque', 850.00, '2026-05-01 08:00:00', 'PIX', 'COMPRA_ESTOQUE'),
+(4, NULL, NULL, 'SAIDA', 'Compra de peças para estoque', 850.00, '2026-05-01 08:00:00', 'PIX', 'COMPRA_ESTOQUE'),
 (4, NULL, NULL, 'SAIDA', 'Pagamento de internet da loja', 120.00, '2026-05-03 09:00:00', 'PIX', 'DESPESA_FIXA');

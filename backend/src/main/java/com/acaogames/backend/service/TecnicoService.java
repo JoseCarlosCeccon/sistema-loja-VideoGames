@@ -47,10 +47,24 @@ public class TecnicoService {
         whatsAppOutbox.register(ordem(id)); Map<String,Object> result=buscar(id);evento(id,tecnico,"ORCAMENTO_REGISTRADO",result);return result;
     }
     @Transactional
+    public Map<String,Object> alterarStatus(Long id,String destino,String versao,UsuarioSistema tecnico){
+        OrdemServico os=ordem(id); conferirVersao(os,versao);
+        List<String> permitidos=Arrays.asList("RECEBIDO","EM_ANALISE","AGUARDANDO_APROVACAO","APROVADO","NAO_AUTORIZADO","EM_MANUTENCAO","PRONTO");
+        if(!permitidos.contains(os.getStatus()) || !permitidos.contains(destino))
+            throw new BadRequestException("A entrega e o cancelamento são realizados pelo atendimento.");
+        if(destino.equals(os.getStatus())) return buscar(id);
+        if("PRONTO".equals(destino)) return pronto(id,versao,tecnico);
+        String anterior=os.getStatus();
+        db.update("UPDATE ordem_servico SET status=?,data_atualizacao=CURRENT_TIMESTAMP WHERE id_ordem_servico=?",destino,id);
+        Map<String,Object> result=buscar(id);
+        Map<String,Object> dados=new LinkedHashMap<>(result); dados.put("statusAnterior",anterior);
+        evento(id,tecnico,"STATUS_ALTERADO",dados); return result;
+    }
+    @Transactional
     public Map<String,Object> pronto(Long id,String versao,UsuarioSistema tecnico){
         OrdemServico os=ordem(id);conferirVersao(os,versao);
-        if(!Arrays.asList("APROVADO","EM_MANUTENCAO").contains(os.getStatus()))
-            throw new BadRequestException("Somente um aparelho com servico aprovado ou em manutencao pode ficar pronto.");
+        if(!Arrays.asList("RECEBIDO","EM_ANALISE","AGUARDANDO_APROVACAO","APROVADO","NAO_AUTORIZADO","EM_MANUTENCAO").contains(os.getStatus()))
+            throw new BadRequestException("O status atual nao permite marcar o aparelho como pronto.");
         db.update("UPDATE ordem_servico SET status='PRONTO',data_atualizacao=CURRENT_TIMESTAMP WHERE id_ordem_servico=?",id);
         whatsAppOutbox.register(ordem(id)); Map<String,Object> result=buscar(id);evento(id,tecnico,"APARELHO_PRONTO",result);return result;
     }
@@ -62,7 +76,7 @@ public class TecnicoService {
         Map<String,Object> m=new LinkedHashMap<>();
         m.put("idOrdemServico",os.getIdOrdemServico());m.put("clienteNome",os.getCliente().getNome());
         m.put("equipamento",os.getEquipamento().getMarca()+" · "+os.getEquipamento().getModelo());
-        m.put("numeroSerie",os.getNumeroSerie());m.put("cor",os.getCor());m.put("dataEntrada",os.getDataEntrada());
+        m.put("numeroSerie",os.getNumeroSerie());m.put("cor",os.getCor());m.put("dataEntrada",os.getDataEntrada());m.put("dataSaida",os.getDataSaida());
         m.put("status",os.getStatus());m.put("problemaRelatado",os.getProblemaRelatado());m.put("diagnostico",os.getDiagnostico());
         m.put("servicoRealizado",os.getServicoRealizado());m.put("valorServico",os.getValorServico());
         m.put("observacoes",os.getObservacoes());m.put("dataAtualizacao",os.getDataAtualizacao());

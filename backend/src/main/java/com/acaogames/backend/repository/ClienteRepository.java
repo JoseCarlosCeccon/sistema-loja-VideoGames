@@ -1,6 +1,7 @@
 package com.acaogames.backend.repository;
 
 import com.acaogames.backend.model.Cliente;
+import com.acaogames.backend.exception.BadRequestException;
 import java.sql.ResultSet;
 import java.sql.SQLException;
 import java.util.List;
@@ -15,6 +16,10 @@ import org.springframework.stereotype.Repository;
 @Repository
 public class ClienteRepository {
 
+    // Compara números antigos com ou sem máscara, inclusive de clientes inativos.
+    private static final String TELEFONE_DIGITOS =
+            "replace(replace(replace(replace(replace(replace(replace(replace(telefone,'(',''),')',''),'-',''),' ',''),'.',''),char(9),''),char(10),''),char(13),'')";
+    private static final String ERRO_TELEFONE = "Este número de telefone já está vinculado a outro cliente.";
     private final NamedParameterJdbcTemplate jdbcTemplate;
 
     public ClienteRepository(NamedParameterJdbcTemplate jdbcTemplate) {
@@ -36,10 +41,13 @@ public class ClienteRepository {
 
     public Cliente create(Cliente cliente) {
         String sql = "INSERT INTO cliente(nome, telefone, cpf, endereco, email, observacoes, ativo) "
-                + "VALUES(:nome, :telefone, :cpf, :endereco, :email, :observacoes, :ativo)";
+                + "SELECT :nome, :telefone, :cpf, :endereco, :email, :observacoes, :ativo "
+                + "WHERE NOT EXISTS (SELECT 1 FROM cliente WHERE " + TELEFONE_DIGITOS + " = :telefoneDigitos)";
         MapSqlParameterSource params = toParams(cliente);
+        params.addValue("telefoneDigitos", cliente.getTelefone().replaceAll("\\D", ""));
         KeyHolder keyHolder = new GeneratedKeyHolder();
-        jdbcTemplate.update(sql, params, keyHolder, new String[]{"id_cliente"});
+        int inseridos = jdbcTemplate.update(sql, params, keyHolder, new String[]{"id_cliente"});
+        if (inseridos == 0) throw new BadRequestException(ERRO_TELEFONE);
         Number key = keyHolder.getKey();
         if (key != null) {
             cliente.setIdCliente(key.longValue());
@@ -49,10 +57,13 @@ public class ClienteRepository {
 
     public Cliente update(Cliente cliente) {
         String sql = "UPDATE cliente SET nome = :nome, telefone = :telefone, cpf = :cpf, endereco = :endereco, "
-                + "email = :email, observacoes = :observacoes, ativo = :ativo WHERE id_cliente = :idCliente";
+                + "email = :email, observacoes = :observacoes, ativo = :ativo WHERE id_cliente = :idCliente "
+                + "AND NOT EXISTS (SELECT 1 FROM cliente outro WHERE outro.id_cliente <> :idCliente AND "
+                + TELEFONE_DIGITOS.replace("telefone", "outro.telefone") + " = :telefoneDigitos)";
         MapSqlParameterSource params = toParams(cliente);
         params.addValue("idCliente", cliente.getIdCliente());
-        jdbcTemplate.update(sql, params);
+        params.addValue("telefoneDigitos", cliente.getTelefone().replaceAll("\\D", ""));
+        if (jdbcTemplate.update(sql, params) == 0) throw new BadRequestException(ERRO_TELEFONE);
         return findById(cliente.getIdCliente()).orElse(cliente);
     }
 

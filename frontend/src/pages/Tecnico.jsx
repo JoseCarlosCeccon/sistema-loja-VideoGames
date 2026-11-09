@@ -1,73 +1,91 @@
 import React,{useEffect,useRef,useState} from 'react';
 import {api} from '../services/api';
-import {canBudget,canReady,filterOrders,normalizeSearch} from '../utils/tecnico';
-import {serviceOrderStatusLabel} from '../utils/serviceOrderStatus';
+import {canBudget,canReady,filterOrders,normalizeSearch,groupBoardOrders} from '../utils/tecnico';
+
 import ServiceOrderStatusBadge from '../components/ServiceOrderStatusBadge';
 import UserMenu from '../components/UserMenu';
-import logo from '../assets/images/logo acao games.jpg';
+import logo from '../assets/images/logo-acao-games.png';
 import './tecnico.css';
 import './tecnico-theme.css';
+import './tecnico-board.css';
+import StatusColumn from '../components/StatusColumn';
+import OSCard from '../components/OSCard';
+import {serviceOrderStatusLabel} from '../utils/serviceOrderStatus';
 
-const money=n=>Number(n??0).toLocaleString('pt-BR',{style:'currency',currency:'BRL'});
+
+const technicianName=name=>name==='Tecnico Padrao'?'Técnico Padrão':name;
+const statusName=status=>status==='NAO_AUTORIZADO'?'Não autorizado':serviceOrderStatusLabel(status);
+const categoryName=name=>({Peca:'Peça',Acessorio:'Acessório',Servico:'Serviço'}[name]||name);
 const date=s=>s?new Date(String(s).slice(0,10)+'T12:00:00').toLocaleDateString('pt-BR'):'Não informado';
-const number=id=>String(id).padStart(6,'0');
+
 function Icon({name}){return <svg viewBox="0 0 24 24" width="21" height="21" fill="none" stroke="currentColor" strokeWidth="1.7" strokeLinecap="round" strokeLinejoin="round" aria-hidden="true">{name==='box'?<><path d="m12 3 9 5-9 5-9-5 9-5Zm-9 5v10l9 5 9-5V8M12 13v10"/></>:name==='search'?<><circle cx="10" cy="10" r="6"/><path d="m15 15 5 5"/></>:name==='check'?<path d="m5 12 4 4L19 6"/>:name==='refresh'?<path d="M4 10a8 8 0 1 1 1 7M4 4v6h6"/>:name==='back'?<path d="M20 12H4m6-6-6 6 6 6"/>:<><rect x="5" y="4" width="14" height="17" rx="2"/><path d="M9 3h6v4H9zM9 12h6m-6 4h4"/></>}</svg>}
 
 export default function TecnicoPage({user,onLogout,themeMode,onToggleTheme}){
- const [tab,setTab]=useState('ordens'),[orders,setOrders]=useState([]),[stock,setStock]=useState([]),[query,setQuery]=useState(''),[filter,setFilter]=useState('abertas');
- const [selected,setSelected]=useState(null),[form,setForm]=useState(null),[history,setHistory]=useState([]),[error,setError]=useState(''),[notice,setNotice]=useState('');
- const [loading,setLoading]=useState(true),[saving,setSaving]=useState(false),[readyConfirm,setReadyConfirm]=useState(false),[updated,setUpdated]=useState(''),[conflict,setConflict]=useState(false);
- const requestId=useRef(0), detailRequestId=useRef(0), feedbackRef=useRef(null);
+ const [tab,setTab]=useState('ordens'),[orders,setOrders]=useState([]),[stock,setStock]=useState([]),[query,setQuery]=useState(''),[mobileStatus,setMobileStatus]=useState('budget');
+ const [selected,setSelected]=useState(null),[form,setForm]=useState(null),[history,setHistory]=useState([]),[error,setError]=useState(''),[refreshError,setRefreshError]=useState(''),[notice,setNotice]=useState('');
+ const [loading,setLoading]=useState(true),[saving,setSaving]=useState(false),[readyConfirm,setReadyConfirm]=useState(false),[conflict,setConflict]=useState(false);
+ const [nextStatus,setNextStatus]=useState('');
+ const requestId=useRef(0), detailRequestId=useRef(0), feedbackRef=useRef(null), searchRef=useRef(null);
  const dirty=selected&&form&&['diagnostico','servicoRealizado','valorServico','observacoes'].some(k=>String(form[k]??'')!==String(selected[k]??''));
  useEffect(()=>{refresh();return()=>{requestId.current++;detailRequestId.current++}},[]);
  useEffect(()=>{const handler=e=>{if(dirty){e.preventDefault();e.returnValue=''}};window.addEventListener('beforeunload',handler);return()=>window.removeEventListener('beforeunload',handler)},[dirty]);
  useEffect(()=>{if(notice)feedbackRef.current?.scrollIntoView({behavior:'smooth',block:'nearest'})},[notice]);
- useEffect(()=>{if(tab!=='estoque')return;const t=setInterval(()=>refresh(true),30000);return()=>clearInterval(t)},[tab]);
- async function refresh(silent=false){const id=++requestId.current;if(!silent)setLoading(true);setError('');try{
+ useEffect(()=>{const t=setInterval(()=>refresh(true),30000);return()=>clearInterval(t)},[]);
+ useEffect(()=>{function focusSearch(e){const target=e.target;if(e.key==='/'&&!e.ctrlKey&&!e.metaKey&&!e.altKey&&!target?.closest('input,textarea,select,[contenteditable="true"]')){e.preventDefault();searchRef.current?.focus()}}window.addEventListener('keydown',focusSearch);return()=>window.removeEventListener('keydown',focusSearch)},[]);
+ async function refresh(silent=false){const id=++requestId.current;if(!silent){setLoading(true);setRefreshError('')}try{
   const [os,products]=await Promise.all([api.get('/tecnico/ordens-servico'),api.get('/tecnico/estoque')]);
-  if(id!==requestId.current)return;setOrders(os);setStock(products);setUpdated(new Date().toLocaleTimeString('pt-BR',{hour:'2-digit',minute:'2-digit'}));
- }catch(e){if(id===requestId.current)setError(e.message)}finally{if(id===requestId.current)setLoading(false)}}
+  if(id!==requestId.current)return;setOrders(os);setStock(products);setRefreshError('');
+ }catch(e){if(id===requestId.current)setRefreshError(e.message)}finally{if(id===requestId.current)setLoading(false)}}
  async function openOrder(id){const detailId=++detailRequestId.current;setLoading(true);setError('');setNotice('');try{
   const [os,events]=await Promise.all([api.get(`/tecnico/ordens-servico/${id}`),api.get(`/tecnico/ordens-servico/${id}/historico`)]);
   if(detailId!==detailRequestId.current)return;
-  setSelected(os);setForm({diagnostico:os.diagnostico||'',servicoRealizado:os.servicoRealizado||'',valorServico:os.valorServico??'',observacoes:os.observacoes||''});setHistory(events);setConflict(false);setReadyConfirm(false);
+  setSelected(os);setNextStatus(os.status);setForm({diagnostico:os.diagnostico||'',servicoRealizado:os.servicoRealizado||'',valorServico:os.valorServico??'',observacoes:os.observacoes||''});setHistory(events);setConflict(false);setReadyConfirm(false);
  }catch(e){if(detailId===detailRequestId.current)setError(e.message)}finally{if(detailId===detailRequestId.current)setLoading(false)}}
  function leave(){if(dirty&&!window.confirm('Descartar as alterações que ainda não foram salvas?'))return false;detailRequestId.current++;setSelected(null);setReadyConfirm(false);setConflict(false);return true}
  function navigate(next){if(saving||!leave())return;setTab(next);setQuery('');setNotice('');refresh()}
  async function save(event){event.preventDefault();if(saving||conflict)return;setSaving(true);setError('');try{
   const os=await api.post(`/tecnico/ordens-servico/${selected.idOrdemServico}/orcamento`,{...form,valorServico:Number(form.valorServico),versao:selected.versao});
-  setSelected(os);setForm({diagnostico:os.diagnostico||'',servicoRealizado:os.servicoRealizado||'',valorServico:os.valorServico??'',observacoes:os.observacoes||''});
+  setSelected(os);setNextStatus(os.status);setForm({diagnostico:os.diagnostico||'',servicoRealizado:os.servicoRealizado||'',valorServico:os.valorServico??'',observacoes:os.observacoes||''});
   setNotice('Orçamento salvo. A OS está aguardando aprovação.');
   setOrders(a=>a.map(o=>o.idOrdemServico===os.idOrdemServico?os:o));
   try{setHistory(await api.get(`/tecnico/ordens-servico/${os.idOrdemServico}/historico`))}catch{setHistory([])}
  }catch(e){setError(e.message);if(e.status===409)setConflict(true)}finally{setSaving(false)}}
  async function markReady(){if(saving||conflict)return;setSaving(true);setError('');try{
-  const os=await api.post(`/tecnico/ordens-servico/${selected.idOrdemServico}/pronto`,{versao:selected.versao});setSelected(os);setReadyConfirm(false);
+  const os=await api.post(`/tecnico/ordens-servico/${selected.idOrdemServico}/pronto`,{versao:selected.versao});setSelected(os);setNextStatus(os.status);setReadyConfirm(false);
   setOrders(a=>a.map(o=>o.idOrdemServico===os.idOrdemServico?os:o));setNotice('Aparelho marcado como pronto. A retirada e o pagamento continuam no atendimento.');
   try{setHistory(await api.get(`/tecnico/ordens-servico/${os.idOrdemServico}/historico`))}catch{setHistory([])}
  }catch(e){setError(e.message);if(e.status===409)setConflict(true)}finally{setSaving(false)}}
- const visibleOrders=filterOrders(orders,query,filter);
+ const visibleOrders=filterOrders(orders,query,'abertas');
+ const deliveredOrders=filterOrders(orders,query,'ENTREGUE');
+ const groups=groupBoardOrders(visibleOrders);
  const visibleStock=stock.filter(p=>normalizeSearch([p.nome,p.categoria,p.descricao].join(' ')).includes(normalizeSearch(query)));
- const budgetCount=orders.filter(o=>['RECEBIDO','EM_ANALISE'].includes(o.status)).length;
- const approvedCount=orders.filter(o=>canReady(o.status)).length;
  function change(k,v){setForm(f=>({...f,[k]:v}));setNotice('')}
- return <div className={`technician-shell tm-${themeMode}`}><header className="tm-header"><div className="tm-header-inner"><div className="tm-brand"><img src={logo} alt="Ação Games"/><div><strong>Ação Games</strong><span>Área do técnico</span></div></div><div className="tm-account"><button className="tm-theme" onClick={onToggleTheme} aria-label={themeMode==='light'?'Ativar tema escuro':'Ativar tema claro'}>{themeMode==='light'?'☾':'☀'}</button><UserMenu name={user.nome||user.login} profile="Técnico" onLogout={()=>{if(!dirty||window.confirm('Sair e descartar as alterações não salvas?'))onLogout()}}/></div></div></header>
- <main className="tm-main"><div className="tm-intro"><div><span className="tm-eyebrow">BANCADA DIGITAL</span><h1>{selected?`OS #${number(selected.idOrdemServico)}`:tab==='ordens'?'Sua bancada, organizada.':'Estoque da loja'}</h1><p>{selected?selected.equipamento:tab==='ordens'?'Consulte aparelhos, registre orçamentos e conclua manutenções.':'Consulte peças e produtos disponíveis, sem alterar o estoque.'}</p></div>{!selected&&<button className="tm-button tm-secondary" onClick={()=>refresh()} disabled={loading}><Icon name="refresh"/>{loading?'Atualizando…':'Atualizar'}</button>}</div>
- <nav className="tm-tabs" aria-label="Área do técnico"><button className={tab==='ordens'?'active':''} onClick={()=>navigate('ordens')} disabled={saving}><Icon name="list"/>Orçamentos</button><button className={tab==='estoque'?'active':''} onClick={()=>navigate('estoque')} disabled={saving}><Icon name="box"/>Estoque <span>Consulta</span></button></nav>
- {error&&<div className="tm-feedback tm-error" role="alert">{error}{conflict&&<button className="tm-button" onClick={()=>{if(!dirty||window.confirm('Recarregar e descartar os dados digitados?'))openOrder(selected.idOrdemServico)}}>Recarregar OS</button>}</div>}
+ async function changeStatus(){
+  if(saving||conflict||dirty)return;
+  setSaving(true);setError('');setNotice('');
+  try{
+   const os=await api.post(`/tecnico/ordens-servico/${selected.idOrdemServico}/status`,{status:nextStatus,versao:selected.versao});
+   setSelected(os);setNextStatus(os.status);setOrders(a=>a.map(o=>o.idOrdemServico===os.idOrdemServico?os:o));
+   setNotice('Status atualizado.');setReadyConfirm(false);
+   try{setHistory(await api.get(`/tecnico/ordens-servico/${os.idOrdemServico}/historico`))}catch{setHistory([])}
+  }catch(e){setError(e.message);if(e.status===409)setConflict(true)}finally{setSaving(false)}
+ }
+ return <div className={`technician-shell tm-${themeMode}`}><header className="tm-header"><div className="tm-header-inner"><div className="tm-brand"><img src={logo} alt="Ação Games"/></div>
+ {!selected&&<label className="tm-search"><Icon name="search"/><span className="tm-sr">Pesquisar</span><input ref={searchRef} value={query} onChange={e=>setQuery(e.target.value)} placeholder={tab==='estoque'?'Buscar produto, peça ou categoria':'Buscar OS, cliente, aparelho ou série'}/><kbd>/</kbd></label>}
+ <div className="tm-account"><button className="tm-theme" onClick={onToggleTheme} aria-label={themeMode==='light'?'Ativar tema escuro':'Ativar tema claro'}>{themeMode==='light'?'☾':'☀'}</button><UserMenu name={technicianName(user.nome||user.login)} profile="Técnico" onLogout={()=>{if(!dirty||window.confirm('Sair e descartar as alterações não salvas?'))onLogout()}}/></div></div>
+ <nav className="tm-tabs" aria-label="Área do técnico"><button className={tab==='ordens'?'active':''} onClick={()=>navigate('ordens')} disabled={saving}>Orçamentos</button><button className={tab==='entregues'?'active':''} onClick={()=>navigate('entregues')} disabled={saving}>Entregues</button><button className={tab==='estoque'?'active':''} onClick={()=>navigate('estoque')} disabled={saving}>Estoque</button></nav></header>
+ <main className="tm-main">{refreshError&&<div className="tm-feedback tm-error" role="alert">{refreshError} Nova tentativa automática em até 30 segundos.</div>} {error&&<div className="tm-feedback tm-error" role="alert">{error}{conflict&&<button className="tm-button" onClick={()=>{if(!dirty||window.confirm('Recarregar e descartar os dados digitados?'))openOrder(selected.idOrdemServico)}}>Recarregar OS</button>}</div>}
  {notice&&<div className="tm-feedback tm-success" role="status" ref={feedbackRef}>{notice}</div>}
  {loading&&<p className="tm-loading" role="status">Carregando dados do sistema…</p>}
- {!selected&&<><div className="tm-summary">{tab==='ordens'?<><div><strong>{budgetCount}</strong><span>Para orçar</span></div><div><strong>{approvedCount}</strong><span>Serviços aprovados</span></div><div><strong>{orders.filter(o=>o.status==='PRONTO').length}</strong><span>Aparelhos prontos</span></div></>:<><div><strong>{stock.length}</strong><span>Produtos ativos</span></div><div><strong>{stock.filter(p=>p.quantidadeEstoque>0).length}</strong><span>Com disponibilidade</span></div><div><strong>{stock.filter(p=>p.quantidadeEstoque<=p.estoqueMinimo).length}</strong><span>No mínimo ou abaixo</span></div></>}</div>
- <div className="tm-toolbar"><label className="tm-search"><Icon name="search"/><span className="tm-sr">Pesquisar</span><input value={query} onChange={e=>setQuery(e.target.value)} placeholder={tab==='ordens'?'Buscar OS, cliente, aparelho ou série':'Buscar produto, peça ou categoria'}/></label>{tab==='ordens'&&<label className="tm-status-filter"><span className="tm-sr">Filtrar por status</span><select value={filter} onChange={e=>setFilter(e.target.value)}><option value="abertas">OS em aberto</option><option value="todas">Todas as ordens</option>{['RECEBIDO','EM_ANALISE','AGUARDANDO_APROVACAO','APROVADO','EM_MANUTENCAO','PRONTO'].map(s=><option key={s} value={s}>{serviceOrderStatusLabel(s)}</option>)}</select></label>}</div>
- <div className="tm-list-caption"><span>{tab==='ordens'?visibleOrders.length:visibleStock.length} {tab==='ordens'?'ordens encontradas':'produtos encontrados'}</span><span>{updated?`Atualizado às ${updated}`:'Aguardando atualização'}</span></div>
- {tab==='ordens'?<div className="tm-orders">{visibleOrders.map(o=><article key={o.idOrdemServico} className="tm-order"><div className="tm-order-top"><span>OS #{number(o.idOrdemServico)}</span><ServiceOrderStatusBadge status={o.status}/></div><h2>{o.equipamento}</h2><p className="tm-client">{o.clienteNome}</p><p className="tm-problem">{o.problemaRelatado}</p><div className="tm-order-info"><span>Entrada {date(o.dataEntrada)}</span><strong>{o.valorServico!=null?money(o.valorServico):'Sem orçamento'}</strong></div><button className="tm-button tm-primary" onClick={()=>openOrder(o.idOrdemServico)}>{canBudget(o.status)?'Abrir orçamento':canReady(o.status)?'Ver manutenção':'Ver detalhes'}<span aria-hidden="true">→</span></button></article>)}{!loading&&!visibleOrders.length&&<Empty>Não há ordens para essa busca ou filtro.</Empty>}</div>:<div className="tm-stock">{visibleStock.map(p=><article key={p.idProduto} className="tm-stock-item"><span className="tm-stock-icon"><Icon name="box"/></span><div><span className="tm-category">{p.categoria}</span><h2>{p.nome}</h2>{p.descricao&&<p>{p.descricao}</p>}</div><div className={`tm-quantity ${p.quantidadeEstoque<=p.estoqueMinimo?'low':''}`}><strong>{p.quantidadeEstoque}</strong><span>em estoque</span><small>Mínimo: {p.estoqueMinimo}</small></div></article>)}{!loading&&!visibleStock.length&&<Empty>Nenhum produto encontrado.</Empty>}</div>}</>}
- {selected&&form&&<><button className="tm-back" onClick={()=>{if(leave())refresh()}} disabled={saving}><Icon name="back"/>Voltar para os orçamentos</button><section className="tm-detail"><div className="tm-detail-heading"><div><span className="tm-eyebrow">DADOS DO APARELHO</span><h2>{selected.clienteNome}</h2></div><ServiceOrderStatusBadge status={selected.status}/></div><dl><div><dt>Equipamento</dt><dd>{selected.equipamento}</dd></div><div><dt>Entrada</dt><dd>{date(selected.dataEntrada)}</dd></div><div><dt>Número de série</dt><dd>{selected.numeroSerie||'Não informado'}</dd></div><div><dt>Cor</dt><dd>{selected.cor||'Não informada'}</dd></div></dl><div className="tm-reported"><strong>Problema relatado pelo cliente</strong><p>{selected.problemaRelatado}</p></div></section>
- <section className="tm-detail"><div className="tm-detail-heading"><div><span className="tm-eyebrow">AVALIAÇÃO TÉCNICA</span><h2>{canBudget(selected.status)?'Registrar orçamento':'Orçamento registrado'}</h2></div></div>
- <form onSubmit={save}><fieldset disabled={!canBudget(selected.status)||saving||conflict} className="tm-fields"><label>Diagnóstico<textarea required maxLength={5000} rows={3} value={form.diagnostico} onChange={e=>change('diagnostico',e.target.value)} placeholder="O que foi identificado no aparelho?"/></label><label>Serviço proposto<textarea required maxLength={5000} rows={3} value={form.servicoRealizado} onChange={e=>change('servicoRealizado',e.target.value)} placeholder="Descreva os serviços e peças incluídos."/></label><label>Valor do orçamento (R$)<input type="number" inputMode="decimal" min="0" max="99999999.99" step="0.01" required value={form.valorServico} onChange={e=>change('valorServico',e.target.value)}/></label><label>Observações<textarea maxLength={5000} rows={3} value={form.observacoes} onChange={e=>change('observacoes',e.target.value)}/></label></fieldset>
+ {!selected&&<>{tab==='ordens'?<><div className="mobile-status-segments" role="group" aria-label="Filtrar ordens por etapa">{groups.map(g=><button key={g.id} className={mobileStatus===g.id?'active':''} aria-pressed={mobileStatus===g.id} onClick={()=>setMobileStatus(g.id)}>{g.label}<span>{g.orders.length}</span></button>)}</div><div className="status-board" aria-label="Ordens de serviço por etapa">{groups.map(g=><StatusColumn key={g.id} group={g} active={mobileStatus===g.id} onOpen={openOrder} disabled={loading||saving}/>)}</div></>:tab==='entregues'?<section className="tm-delivered"><h1>Aparelhos entregues</h1><div className="tm-delivered-list">{deliveredOrders.map(o=><OSCard key={o.idOrdemServico} ordem={o} tone="ready" onOpen={openOrder} disabled={loading||saving} showDeliveryDate/>)}</div>{!loading&&!deliveredOrders.length&&<Empty>Nenhum aparelho entregue encontrado.</Empty>}</section>:<div className="tm-stock">{visibleStock.map(p=><article key={p.idProduto} className="tm-stock-item"><span className="tm-stock-icon"><Icon name="box"/></span><div><span className="tm-category">{categoryName(p.categoria)}</span><h2>{p.nome}</h2>{p.descricao&&<p>{p.descricao}</p>}</div><div className={`tm-quantity ${p.quantidadeEstoque<=p.estoqueMinimo?'low':''}`}><strong>{p.quantidadeEstoque}</strong><span>em estoque</span><small>Mínimo: {p.estoqueMinimo}</small></div></article>)}{!loading&&!visibleStock.length&&<Empty>Nenhum produto encontrado.</Empty>}</div>}</>}
+ {selected&&form&&<><button className="tm-back" onClick={()=>{if(leave())refresh()}} disabled={saving}><Icon name="back"/>Voltar para os orçamentos</button><section className="tm-detail"><div className="tm-detail-heading"><div><span className="tm-eyebrow">OS #{String(selected.idOrdemServico).padStart(4,'0')} · Aparelho</span><h2>{selected.clienteNome}</h2></div><ServiceOrderStatusBadge status={selected.status}/></div><dl><div><dt>Equipamento</dt><dd>{selected.equipamento}</dd></div><div><dt>Entrada</dt><dd>{date(selected.dataEntrada)}</dd></div><div><dt>Número de série</dt><dd>{selected.numeroSerie||'Não informado'}</dd></div><div><dt>Cor</dt><dd>{selected.cor||'Não informada'}</dd></div></dl><div className="tm-reported"><strong>Problema relatado pelo cliente</strong><p>{selected.problemaRelatado}</p></div></section>
+ {!['ENTREGUE','CANCELADO'].includes(selected.status)&&<section className="tm-detail tm-status-edit"><label htmlFor="tecnico-status">Status do aparelho</label><div><select id="tecnico-status" value={nextStatus} onChange={e=>setNextStatus(e.target.value)} disabled={saving||conflict}>{['RECEBIDO','EM_ANALISE','AGUARDANDO_APROVACAO','APROVADO','NAO_AUTORIZADO','EM_MANUTENCAO','PRONTO'].map(s=><option key={s} value={s}>{statusName(s)}</option>)}</select><button className="tm-button tm-primary" onClick={changeStatus} disabled={saving||conflict||dirty||nextStatus===selected.status}>Salvar status</button></div>{dirty&&<p>Salve ou descarte as alterações do orçamento antes de mudar o status.</p>}</section>}
+ <section className="tm-detail"><div className="tm-detail-heading"><div><span className="tm-eyebrow">Avaliação técnica</span><h2>{canBudget(selected.status)?'Registrar orçamento':'Orçamento registrado'}</h2></div></div>
+ <form onSubmit={save}><fieldset disabled={!canBudget(selected.status)||saving||conflict} className="tm-fields"><label>Diagnóstico<textarea required maxLength={5000} rows={3} value={form.diagnostico} onChange={e=>change('diagnostico',e.target.value)} /></label><label>Serviço proposto<textarea required maxLength={5000} rows={3} value={form.servicoRealizado} onChange={e=>change('servicoRealizado',e.target.value)} /></label><label>Valor do orçamento (R$)<input type="number" inputMode="decimal" min="0" max="99999999.99" step="0.01" required value={form.valorServico} onChange={e=>change('valorServico',e.target.value)}/></label><label>Observações<textarea maxLength={5000} rows={3} value={form.observacoes} onChange={e=>change('observacoes',e.target.value)}/></label></fieldset>
  {canBudget(selected.status)&&<div className="tm-form-footer"><p>O orçamento fica aguardando aprovação no atendimento. Este registro não movimenta o caixa.</p><button type="submit" className="tm-button tm-primary" disabled={saving||conflict}><Icon name="check"/>{saving?'Salvando…':'Salvar orçamento'}</button></div>}</form>
  {canReady(selected.status)&&<div className="tm-ready"><Icon name="check"/><div><h3>Serviço concluído?</h3><p>Marque o aparelho como pronto para o atendimento organizar a retirada.</p></div>{!readyConfirm?<button className="tm-button tm-primary" disabled={saving||conflict} onClick={()=>setReadyConfirm(true)}>Marcar como pronto</button>:<div className="tm-ready-confirm"><p>Confirma que o aparelho foi reparado e testado?</p><div><button className="tm-button tm-secondary" onClick={()=>setReadyConfirm(false)} disabled={saving}>Cancelar</button><button className="tm-button tm-primary" onClick={markReady} disabled={saving}>{saving?'Salvando…':'Confirmar aparelho pronto'}</button></div></div>}</div>}
  {selected.status==='PRONTO'&&<div className="tm-feedback tm-success">Aparelho pronto. A entrega e o pagamento são registrados pelo atendimento.</div>}</section>
- <section className="tm-detail"><div className="tm-detail-heading"><h2>Histórico da área técnica</h2></div>{history.length?<ol className="tm-history">{history.map(e=><li key={e.id}><span className="tm-history-dot"/><div><strong>{e.tipo==='APARELHO_PRONTO'?'Aparelho marcado como pronto':'Orçamento registrado'}</strong><span>{e.tecnico} · {e.data}</span></div></li>)}</ol>:<p className="tm-helper">Nenhuma atualização registrada pela área técnica nesta OS.</p>}</section></>}
- <footer className="tm-footer"><span>Ação Games · Área do técnico</span><span>WhatsApp será integrado na próxima etapa.</span></footer></main></div>
+ <section className="tm-detail"><div className="tm-detail-heading"><h2>Histórico da área técnica</h2></div>{history.length?<ol className="tm-history">{history.map(e=><li key={e.id}><span className="tm-history-dot"/><div><strong>{e.tipo==='APARELHO_PRONTO'?'Aparelho marcado como pronto':e.tipo==='STATUS_ALTERADO'?'Status alterado':'Orçamento registrado'}</strong><span>{technicianName(e.tecnico)} · {e.data}</span></div></li>)}</ol>:<p className="tm-helper">Nenhuma atualização registrada pela área técnica nesta OS.</p>}</section></>}
+ </main></div>
 }
 function Empty({children}){return <div className="tm-empty"><Icon name="search"/><p>{children}</p></div>}

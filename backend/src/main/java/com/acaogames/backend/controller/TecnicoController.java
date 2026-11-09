@@ -19,4 +19,5 @@ public class TecnicoController {
     @GetMapping("/ordens-servico/{id}/historico") public List<Map<String,Object>> historico(@PathVariable Long id){return service.historico(id);}
     @PostMapping("/ordens-servico/{id}/orcamento") public Map<String,Object> orcamento(@PathVariable Long id,@Valid @RequestBody TecnicoOrcamentoRequest req,@AuthenticationPrincipal UsuarioSistema tecnico){return service.orcamento(id,req,tecnico);}
     @PostMapping("/ordens-servico/{id}/pronto") public Map<String,Object> pronto(@PathVariable Long id,@Valid @RequestBody TecnicoProntoRequest req,@AuthenticationPrincipal UsuarioSistema tecnico){return service.pronto(id,req.getVersao(),tecnico);}
+    @PostMapping("/ordens-servico/{id}/status") public Map<String,Object> status(@PathVariable Long id,@Valid @RequestBody TecnicoStatusRequest req,@AuthenticationPrincipal UsuarioSistema tecnico){return service.alterarStatus(id,req.getStatus(),req.getVersao(),tecnico);}
 }

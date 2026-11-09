@@ -19,6 +19,7 @@ const clientSortColumns = {
   status: { type: "number", value: (cliente) => cliente.ativo ? 1 : 0 },
   cadastro: { type: "date", value: (cliente) => cliente.dataCadastro }
 };
+const phoneDigits = (value) => String(value || "").replace(/\D/g, "");
 
 function createEmptyClienteForm() {
   return {
@@ -103,6 +104,11 @@ export default function ClientesPage({
   const totalClientes = clientes.length;
   const activeClientes = clientes.filter((cliente) => cliente.ativo).length;
   const inactiveClientes = clientes.length - activeClientes;
+  const enteredPhoneDigits = phoneDigits(clienteForm.telefone);
+  const duplicatePhone = enteredPhoneDigits.length === 11
+    ? clientes.find((cliente) => phoneDigits(cliente.telefone) === enteredPhoneDigits
+      && cliente.idCliente !== selectedCliente?.idCliente)
+    : null;
 
   useEffect(() => {
     refreshClientes({ silent: clientes.length > 0 });
@@ -238,6 +244,10 @@ export default function ClientesPage({
     }
 
     const payload = buildClientePayload(clienteForm);
+    if (duplicatePhone) {
+      notify({ type: "error", message: "Este número de telefone já está vinculado a outro cliente." });
+      return;
+    }
     if (!payload.nome || !payload.telefone) {
       notify({ type: "error", message: "Informe nome e telefone para salvar o cliente." });
       return;
@@ -450,6 +460,7 @@ export default function ClientesPage({
           onClose={closeClienteModal}
           onSubmit={handleClienteSubmit}
           onChange={updateClienteField}
+          duplicatePhone={duplicatePhone}
         />
       ) : null}
 
@@ -476,7 +487,7 @@ export default function ClientesPage({
   );
 }
 
-function ClienteModal({ form, selectedCliente, saving, onClose, onSubmit, onChange }) {
+function ClienteModal({ form, selectedCliente, saving, onClose, onSubmit, onChange, duplicatePhone }) {
   const isEditing = Boolean(selectedCliente?.idCliente);
 
   return (
@@ -513,7 +524,14 @@ function ClienteModal({ form, selectedCliente, saving, onClose, onSubmit, onChan
                     placeholder="(28) 99999-9999"
                     value={form.telefone}
                     onChange={(event) => onChange("telefone", event.target.value)}
+                    aria-invalid={Boolean(duplicatePhone)}
+                    aria-describedby={duplicatePhone ? "cliente-telefone-error" : undefined}
                   />
+                  {duplicatePhone ? (
+                    <small id="cliente-telefone-error" className="field-error">
+                      Este número já está vinculado a {duplicatePhone.nome}.
+                    </small>
+                  ) : null}
                 </label>
                 <label className="field">
                   <span>CPF opcional</span>
@@ -554,7 +572,7 @@ function ClienteModal({ form, selectedCliente, saving, onClose, onSubmit, onChan
             <button type="button" className="ghost-button" onClick={onClose} disabled={saving}>
               Cancelar
             </button>
-            <button type="submit" className="primary-button" disabled={saving}>
+            <button type="submit" className="primary-button" disabled={saving || Boolean(duplicatePhone)}>
               {saving ? "Salvando..." : isEditing ? "Salvar alteracoes" : "Cadastrar cliente"}
             </button>
           </footer>

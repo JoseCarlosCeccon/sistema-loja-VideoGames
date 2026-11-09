@@ -622,6 +622,9 @@ function App() {
 
   async function handleEntradaSubmit(event, shouldOpenPdf = false) {
     event.preventDefault();
+    if (clienteMode !== "existente" && findEntradaPhoneDuplicate(clientes, entradaForm.clienteTelefone)) {
+      return;
+    }
     if (!validateFormEvent(event)) {
       return;
     }
@@ -1088,6 +1091,14 @@ function App() {
   );
 }
 
+function findEntradaPhoneDuplicate(clientes, telefone) {
+  const digits = (value) => String(value ?? "").replace(/\D/g, "");
+  const phone = digits(telefone);
+  return phone.length === 11
+    ? clientes.find((cliente) => digits(cliente.telefone) === phone)
+    : undefined;
+}
+
 function EntradaModal({
   clientes,
   equipamentos,
@@ -1105,6 +1116,7 @@ function EntradaModal({
   onEquipamentoModeChange
 }) {
   const selectedCliente = clientes.find((cliente) => String(cliente.idCliente) === String(form.idCliente));
+  const duplicatePhone = clienteMode !== "existente" && findEntradaPhoneDuplicate(clientes, form.clienteTelefone);
   const selectedEquipamento = equipamentos.find(
     (equipamento) => String(equipamento.idEquipamento) === String(form.idEquipamento)
   );
@@ -1191,7 +1203,14 @@ function EntradaModal({
                       placeholder="(28) 99999-9999"
                       value={form.clienteTelefone}
                       onChange={(event) => onChange("clienteTelefone", event.target.value)}
+                      aria-invalid={Boolean(duplicatePhone)}
+                      aria-describedby={duplicatePhone ? "entrada-telefone-error" : undefined}
                     />
+                    {duplicatePhone && (
+                      <small id="entrada-telefone-error" className="field-error" role="alert">
+                        Este número já está vinculado a {duplicatePhone.nome}. Selecione o cliente em Cadastrado.
+                      </small>
+                    )}
                   </label>
                   <label className="field">
                     <span>CPF opcional</span>
@@ -1334,10 +1353,10 @@ function EntradaModal({
             <button type="button" className="ghost-button" onClick={onReset} disabled={saving}>
               Limpar
             </button>
-            <button type="submit" className="primary-button" disabled={saving}>
+            <button type="submit" className="primary-button" disabled={saving || Boolean(duplicatePhone)}>
               {saving ? "Salvando..." : "Salvar entrada"}
             </button>
-            <button type="button" className="gold-button" disabled={saving} onClick={(event) => onSubmit(event, true)}>
+            <button type="button" className="gold-button" disabled={saving || Boolean(duplicatePhone)} onClick={(event) => onSubmit(event, true)}>
               Salvar e gerar PDF
             </button>
           </footer>

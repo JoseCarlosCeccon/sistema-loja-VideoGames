@@ -160,6 +160,25 @@ Ou use:
 
 O script inicia o build compilado, reduzindo o trabalho do navegador e do Node no PC da loja. Se a pasta `dist` ainda nao existir, o build e criado automaticamente uma unica vez.
 
+## Área técnica no celular
+
+O perfil **Técnico** possui uma área própria, disponível no navegador do celular quando ele estiver na mesma rede Wi-Fi do computador que executa o sistema. Ela permite:
+
+- consultar ordens em um quadro por etapa: Para orçar, Aguardando aprovação, Em reparo e Pronto;
+- registrar diagnóstico, serviço proposto e valor do orçamento;
+- alterar os status técnicos do aparelho e marcar a OS como pronta;
+- consultar estoque sem alterar quantidades;
+- consultar os aparelhos entregues, incluindo a data de entrega;
+- pesquisar por OS, cliente, aparelho ou número de série.
+
+Para acessar pelo celular, abra `http://IP-DO-PC:5173`. Substitua `IP-DO-PC` pelo IPv4 do computador da loja, por exemplo `http://192.168.1.10:5173`. O frontend e o backend devem estar em execução no PC.
+
+As mensagens de WhatsApp permanecem preparadas no servidor para integração posterior. A entrega ao cliente e a movimentação do caixa continuam sendo registradas pelo atendimento.
+
+## Regras de cadastro de clientes
+
+O telefone é único por cliente. Ao cadastrar ou editar, o sistema identifica um número já usado durante a digitação e impede o salvamento até que seja informado outro número. A validação também é aplicada pela API para evitar duplicidade em qualquer acesso ao sistema.
+
 ## Validacao
 
 Backend:

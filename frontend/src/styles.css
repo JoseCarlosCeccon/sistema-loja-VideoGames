@@ -1126,15 +1126,15 @@ td:first-child {
 }
 
 .service-status-badge--received {
-  --service-status-color: #a8ceff;
-  --service-status-background: rgba(70, 137, 224, 0.13);
-  --service-status-border: rgba(100, 165, 250, 0.2);
+  --service-status-color: #c5c8c4;
+  --service-status-background: rgba(170,175,170,0.10);
+  --service-status-border: rgba(170,175,170,0.30);
 }
 
 .service-status-badge--analysis {
-  --service-status-color: #c8bcff;
-  --service-status-background: rgba(132, 105, 220, 0.13);
-  --service-status-border: rgba(165, 140, 240, 0.2);
+  --service-status-color: #c5c8c4;
+  --service-status-background: rgba(170,175,170,0.10);
+  --service-status-border: rgba(170,175,170,0.30);
 }
 
 .service-status-badge--waiting {
@@ -1144,9 +1144,9 @@ td:first-child {
 }
 
 .service-status-badge--approved {
-  --service-status-color: #8fe1d1;
-  --service-status-background: rgba(48, 180, 155, 0.13);
-  --service-status-border: rgba(72, 205, 180, 0.2);
+  --service-status-color: #a7c7ff;
+  --service-status-background: rgba(70,120,220,0.14);
+  --service-status-border: rgba(100,160,250,0.30);
 }
 
 .service-status-badge--not-authorized {
@@ -1156,9 +1156,9 @@ td:first-child {
 }
 
 .service-status-badge--progress {
-  --service-status-color: #8fe3ff;
-  --service-status-background: rgba(17, 168, 199, 0.14);
-  --service-status-border: rgba(75, 205, 230, 0.2);
+  --service-status-color: #a7c7ff;
+  --service-status-background: rgba(70,120,220,0.14);
+  --service-status-border: rgba(100,160,250,0.30);
 }
 
 .service-status-badge--ready {
@@ -1532,6 +1532,13 @@ td:first-child {
   font-size: 0.88rem;
   box-shadow: inset 0 1px 0 rgba(255, 255, 255, 0.035);
   transition: border-color 0.18s ease, box-shadow 0.18s ease, background 0.18s ease;
+}
+.field-error {
+  display: block;
+  margin-top: 6px;
+  color: #b4232d;
+  font-size: 0.78rem;
+  line-height: 1.35;
 }
 
 .field input,

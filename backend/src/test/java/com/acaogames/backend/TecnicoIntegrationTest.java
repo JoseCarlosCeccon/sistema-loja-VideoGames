@@ -49,6 +49,21 @@ class TecnicoIntegrationTest {
         assertFalse(os.get(0).has("cliente")); assertFalse(os.get(0).has("cpf"));
         mvc.perform(post("/api/tecnico/estoque").header("Authorization",auth).contentType("application/json").content("{}" )).andExpect(status().isMethodNotAllowed());
     }
+    @Test void listaTecnicaInformaDataDaEntregaParaAparelhosEntregues() throws Exception {
+        JsonNode ordens = getJson("/api/tecnico/ordens-servico", token("TECNICO"));
+        JsonNode entregue = null;
+        for (JsonNode ordem : ordens) {
+            if ("ENTREGUE".equals(ordem.get("status").asText())) {
+                entregue = ordem;
+                break;
+            }
+        }
+        assertNotNull(entregue);
+        assertEquals(
+            db.queryForObject("SELECT data_saida FROM ordem_servico WHERE id_ordem_servico=?", String.class, entregue.get("idOrdemServico").asLong()),
+            entregue.get("dataSaida").asText()
+        );
+    }
     @Test void orcamentoPreservaCadastroNaoMovimentaCaixaERegistraEvento() throws Exception {
         db.update("UPDATE ordem_servico SET status='EM_ANALISE', diagnostico=NULL, servico_realizado=NULL, valor_servico=NULL WHERE id_ordem_servico=1");
         String auth=token("TECNICO");
@@ -67,12 +82,13 @@ class TecnicoIntegrationTest {
         assertEquals("ORCAMENTO_REGISTRADO",getJson("/api/tecnico/ordens-servico/1/historico",auth).get(0).get("tipo").asText());
         mvc.perform(post("/api/tecnico/ordens-servico/1/orcamento").header("Authorization",auth).contentType("application/json").content(body)).andExpect(status().isConflict());
     }
-    @Test void prontoExigeAutorizacaoEPreservaCaixaESaida() throws Exception {
+    @Test void prontoAceitaStatusAtivosEPreservaCaixaESaida() throws Exception {
         String auth=token("TECNICO");
         db.update("UPDATE ordem_servico SET status='AGUARDANDO_APROVACAO' WHERE id_ordem_servico=4");
         JsonNode os=getJson("/api/tecnico/ordens-servico/4",auth);
         String body="{\"versao\":\""+os.get("versao").asText()+"\"}";
-        mvc.perform(post("/api/tecnico/ordens-servico/4/pronto").header("Authorization",auth).contentType("application/json").content(body)).andExpect(status().isBadRequest());
+        mvc.perform(post("/api/tecnico/ordens-servico/4/pronto").header("Authorization",auth).contentType("application/json").content(body)).andExpect(status().isOk());
+        assertEquals("PRONTO",getJson("/api/tecnico/ordens-servico/4",auth).get("status").asText());
         db.update("UPDATE ordem_servico SET status='APROVADO',data_saida=NULL WHERE id_ordem_servico=4");
         os=getJson("/api/tecnico/ordens-servico/4",auth);
         Integer caixa=db.queryForObject("SELECT COUNT(*) FROM movimento_caixa",Integer.class);
@@ -81,6 +97,28 @@ class TecnicoIntegrationTest {
         assertEquals("PRONTO",getJson("/api/tecnico/ordens-servico/4",auth).get("status").asText());
         assertNull(db.queryForObject("SELECT data_saida FROM ordem_servico WHERE id_ordem_servico=4",String.class));
         assertEquals(caixa,db.queryForObject("SELECT COUNT(*) FROM movimento_caixa",Integer.class));
+        db.update("UPDATE ordem_servico SET status='ENTREGUE' WHERE id_ordem_servico=4");
+        os=getJson("/api/tecnico/ordens-servico/4",auth);
+        body="{\"versao\":\""+os.get("versao").asText()+"\"}";
+        mvc.perform(post("/api/tecnico/ordens-servico/4/pronto").header("Authorization",auth).contentType("application/json").content(body)).andExpect(status().isBadRequest());
+    }
+    @Test void tecnicoAlteraStatusMasNaoRegistraEntregaNemReabreEntregue() throws Exception {
+        String auth=token("TECNICO");
+        db.update("UPDATE ordem_servico SET status='RECEBIDO',data_saida=NULL WHERE id_ordem_servico=4");
+        JsonNode os=getJson("/api/tecnico/ordens-servico/4",auth);
+        String versao=os.get("versao").asText();
+        Integer caixa=db.queryForObject("SELECT COUNT(*) FROM movimento_caixa",Integer.class);
+        mvc.perform(post("/api/tecnico/ordens-servico/4/status").header("Authorization",auth).contentType("application/json").content("{\"versao\":\""+versao+"\",\"status\":\"EM_ANALISE\"}")).andExpect(status().isOk());
+        assertEquals("EM_ANALISE",getJson("/api/tecnico/ordens-servico/4",auth).get("status").asText());
+        assertEquals("STATUS_ALTERADO",getJson("/api/tecnico/ordens-servico/4/historico",auth).get(0).get("tipo").asText());
+        mvc.perform(post("/api/tecnico/ordens-servico/4/status").header("Authorization",auth).contentType("application/json").content("{\"versao\":\""+versao+"\",\"status\":\"APROVADO\"}")).andExpect(status().isConflict());
+        versao=getJson("/api/tecnico/ordens-servico/4",auth).get("versao").asText();
+        mvc.perform(post("/api/tecnico/ordens-servico/4/status").header("Authorization",auth).contentType("application/json").content("{\"versao\":\""+versao+"\",\"status\":\"ENTREGUE\"}")).andExpect(status().isBadRequest());
+        assertNull(db.queryForObject("SELECT data_saida FROM ordem_servico WHERE id_ordem_servico=4",String.class));
+        assertEquals(caixa,db.queryForObject("SELECT COUNT(*) FROM movimento_caixa",Integer.class));
+        db.update("UPDATE ordem_servico SET status='ENTREGUE' WHERE id_ordem_servico=4");
+        versao=getJson("/api/tecnico/ordens-servico/4",auth).get("versao").asText();
+        mvc.perform(post("/api/tecnico/ordens-servico/4/status").header("Authorization",auth).contentType("application/json").content("{\"versao\":\""+versao+"\",\"status\":\"RECEBIDO\"}")).andExpect(status().isBadRequest());
     }
     @Test void validaOrcamentoEImpedeAlterarAparelhoEntregue() throws Exception {
         String auth=token("TECNICO");

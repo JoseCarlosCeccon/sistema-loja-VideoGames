@@ -655,9 +655,9 @@ td:first-child {
 }
 
 .service-status-badge--received {
-  --service-status-color: #2853a6;
-  --service-status-background: #f1f6ff;
-  --service-status-border: #d3e1f8;
+  --service-status-color: #555c65;
+  --service-status-background: #f2f3f3;
+  --service-status-border: #cdd1d5;
 }
 
 .service-status-badge > span {
@@ -665,9 +665,9 @@ td:first-child {
 }
 
 .service-status-badge--analysis {
-  --service-status-color: #6048a8;
-  --service-status-background: #f5f1ff;
-  --service-status-border: #ddd3f8;
+  --service-status-color: #555c65;
+  --service-status-background: #f2f3f3;
+  --service-status-border: #cdd1d5;
 }
 
 .service-status-badge--waiting {
@@ -677,15 +677,15 @@ td:first-child {
 }
 
 .service-status-badge--approved {
-  --service-status-color: #0d6b5b;
-  --service-status-background: #edf9f6;
-  --service-status-border: #bfe5dc;
+  --service-status-color: #2459bd;
+  --service-status-background: #edf3ff;
+  --service-status-border: #b9cbee;
 }
 
 .service-status-badge--progress {
-  --service-status-color: #0b6c82;
-  --service-status-background: #ecf9fc;
-  --service-status-border: #bde4ed;
+  --service-status-color: #2459bd;
+  --service-status-background: #edf3ff;
+  --service-status-border: #b9cbee;
 }
 
 .service-status-badge--ready {
@@ -861,6 +861,13 @@ td:first-child {
   color: var(--text);
   font-size: 0.9rem;
   box-shadow: none;
+}
+.field-error {
+  display: block;
+  margin-top: 6px;
+  color: #b4232d;
+  font-size: 0.78rem;
+  line-height: 1.35;
 }
 
 .field input,
