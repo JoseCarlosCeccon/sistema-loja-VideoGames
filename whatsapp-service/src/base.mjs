@@ -8,8 +8,7 @@ export function normalizePhone(value) {
     return p;
 }
 
-export function renderMessage(e, t) {
-    const agora = new Date();
+export function renderMessage(e, t, agora = new Date()) {
 
     const horario = new Intl.DateTimeFormat('pt-BR', {
         timeZone: 'America/Sao_Paulo',
@@ -64,6 +63,17 @@ export function createQueue(file) {
 
         summary() {
             return db.prepare('SELECT status,COUNT(*) AS quantidade FROM queue GROUP BY status').all();
+        },
+
+        preview(key) {
+            const row = db.prepare("SELECT event_key,payload,status FROM queue WHERE event_key=? AND status='AGUARDANDO_CONFIRMACAO'").get(key);
+            return row ? { key: row.event_key, event: JSON.parse(row.payload), status: row.status } : null;
+        },
+
+        decide(key, decision) {
+            if (!['confirmar', 'cancelar'].includes(decision)) throw Error('Decisão inválida');
+            const status = decision === 'confirmar' ? 'PENDENTE' : 'CANCELADO';
+            return db.prepare("UPDATE queue SET status=? WHERE event_key=? AND status='AGUARDANDO_CONFIRMACAO'").run(status, key).changes === 1;
         },
 
         claim() {
