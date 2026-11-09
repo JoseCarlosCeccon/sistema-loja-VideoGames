@@ -1,13 +1,13 @@
-export const canBudget = status => ['RECEBIDO','EM_ANALISE','AGUARDANDO_APROVACAO','NAO_AUTORIZADO'].includes(status);
-export const canReady = status => ['RECEBIDO','EM_ANALISE','AGUARDANDO_APROVACAO','APROVADO','NAO_AUTORIZADO','EM_MANUTENCAO'].includes(status);
+export const canBudget = status => ['RECEBIDO','EM_ANALISE','AGUARDANDO_APROVACAO'].includes(status);
+export const canReady = status => ['RECEBIDO','EM_ANALISE','AGUARDANDO_APROVACAO','APROVADO','EM_MANUTENCAO'].includes(status);
 export const normalizeSearch = text => String(text ?? '').normalize('NFD').replace(/[\u0300-\u036f]/g,'').toLowerCase();
 export function filterOrders(orders,query,filter){
-  return orders.filter(o=>(filter==='todas'||(filter==='abertas'?!['ENTREGUE','CANCELADO'].includes(o.status):o.status===filter))
+  return orders.filter(o=>(filter==='todas'||(filter==='abertas'?!['ENTREGUE','CANCELADO','NAO_AUTORIZADO'].includes(o.status):o.status===filter))
     && normalizeSearch([o.idOrdemServico,'#'+String(o.idOrdemServico).padStart(4,'0'),o.clienteNome,o.equipamento,o.numeroSerie].join(' ')).includes(normalizeSearch(query)));
 }
 
 export const boardStatuses=[
- {id:'budget',label:'Para orçar',statuses:['RECEBIDO','EM_ANALISE','NAO_AUTORIZADO']},
+ {id:'budget',label:'Para orçar',statuses:['RECEBIDO','EM_ANALISE']},
  {id:'approval',label:'Aguardando aprovação',statuses:['AGUARDANDO_APROVACAO']},
  {id:'repair',label:'Em reparo',statuses:['APROVADO','EM_MANUTENCAO']},
  {id:'ready',label:'Pronto',statuses:['PRONTO']}

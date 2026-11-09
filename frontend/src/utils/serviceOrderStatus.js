@@ -3,6 +3,7 @@ const serviceOrderStatusLabels = {
   EM_ANALISE: "Em análise",
   AGUARDANDO_APROVACAO: "Aguardando aprovação",
   APROVADO: "Aprovado",
+  NAO_AUTORIZADO: "Não autorizado",
   EM_MANUTENCAO: "Em manutenção",
   PRONTO: "Pronto",
   ENTREGUE: "Entregue",

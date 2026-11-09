@@ -732,7 +732,7 @@ function OrderModal({ clientes, equipamentos, statuses, form, mode, selectedOrde
   const title = orderModalTitle(mode, selectedOrder);
   const subtitle = orderModalSubtitle(mode);
   const submitLabel = orderSubmitLabel(mode, isEditing);
-  const statusOptions = statuses.filter((status) => status !== "ENTREGUE");
+  const statusOptions = statuses.filter((status) => !["ENTREGUE", "CANCELADO"].includes(status));
   const valueLabel = isBudget
     ? "Valor previsto"
     : isAuthorization

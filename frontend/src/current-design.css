@@ -655,9 +655,9 @@ td:first-child {
 }
 
 .service-status-badge--received {
-  --service-status-color: #555c65;
-  --service-status-background: #f2f3f3;
-  --service-status-border: #cdd1d5;
+  --service-status-color: #85552F;
+  --service-status-background: #FAF5F0;
+  --service-status-border: #E7D3C0;
 }
 
 .service-status-badge > span {
