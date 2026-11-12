@@ -17,16 +17,16 @@ public class WhatsAppTemplateRenderer {
     private static final ZoneId BRASILIA = ZoneId.of("America/Sao_Paulo");
 
     private static final String DEFAULT_ORCAMENTO_TEMPLATE =
-            "{saudacao}, {cliente}! Aqui é da Ação Games.\n"
-                    + "O orçamento da OS #{os} ({equipamento}) foi registrado e está aguardando sua aprovação:\n"
-                    + "Serviço proposto: {servico}\n"
-                    + "Valor do orçamento: R$ {valor}\n"
+            "{saudacao}, {cliente}! Aqui é da Ação Games🎮👾.\n"
+                    + "O orçamento da OS #{os} ({equipamento}) está pronto:\n\n"
+                    + "Serviço proposto: {servico}\n\n"
+                    + "Valor do orçamento: R$ {valor}\n\n"
                     + "Diagnóstico: {diagnostico}\n"
-                    + "Responda esta mensagem para aprovar ou falar com nosso atendimento.";
+                    + "Aguardamos seu retorno!";
 
     private static final String DEFAULT_PRONTO_TEMPLATE =
-            "{saudacao}, {cliente}! Seu aparelho {equipamento} (OS #{os}) está pronto e disponível para retirada na Ação Games.\n"
-                    + "Entre em contato ou passe na loja para retirar.";
+            "{saudacao}, {cliente}! Seu aparelho {equipamento} (OS #{os})!\n"
+                    + " está pronto.🎮👾";
 
     private final ObjectMapper objectMapper;
     private final String templatesPath;

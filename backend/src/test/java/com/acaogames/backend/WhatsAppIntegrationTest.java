@@ -317,7 +317,7 @@ class WhatsAppIntegrationTest {
         String previewPronto = prontoMsg.get("mensagemPreview").toString();
         assertTrue(previewPronto.contains("Carlos Eduardo"));
         assertTrue(previewPronto.contains("#" + os.getIdOrdemServico()));
-        assertTrue(previewPronto.toLowerCase().contains("retirada"));
+        assertTrue(previewPronto.toLowerCase().contains("pronto"));
 
         // Processa pendentes contra o servidor local simulado e verifica envio
         int processadas = outbox.processPending();
@@ -590,6 +590,15 @@ class WhatsAppIntegrationTest {
         List<Map<String, Object>> msgs = outbox.listarMensagens(null, os.getIdOrdemServico(), 10);
         assertEquals(1, msgs.size());
         assertEquals("ORCAMENTO", msgs.get(0).get("tipoEvento"));
+
+        // Histórico da área técnica diferencia orçamento salvo sem aviso vs salvo e avisado ao cliente
+        mockMvc.perform(get("/api/tecnico/ordens-servico/" + os.getIdOrdemServico() + "/historico")
+                        .header("Authorization", "Bearer " + tecnicoToken))
+                .andExpect(status().isOk())
+                .andExpect(jsonPath("$[0].tipo").value("ORCAMENTO_REGISTRADO"))
+                .andExpect(jsonPath("$[0].notificarCliente").value(true))
+                .andExpect(jsonPath("$[1].tipo").value("ORCAMENTO_REGISTRADO"))
+                .andExpect(jsonPath("$[1].notificarCliente").value(false));
 
         // 4) Atendimento: PUT /api/ordens-servico/{id} com notificarCliente=true e novo valor enfileira ORCAMENTO
         mockMvc.perform(put("/api/ordens-servico/" + os.getIdOrdemServico())

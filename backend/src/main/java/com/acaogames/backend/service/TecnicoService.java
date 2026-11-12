@@ -31,9 +31,15 @@ public class TecnicoService {
     }).collect(Collectors.toList());}
     public List<Map<String,Object>> historico(Long id){
         ordem(id);
-        return db.queryForList("SELECT e.id_evento AS id, e.tipo, e.data_evento AS data, u.nome AS tecnico "
+        List<Map<String,Object>> rows = db.queryForList(
+            "SELECT e.id_evento AS id, e.tipo, e.data_evento AS data, u.nome AS tecnico, e.dados "
             + "FROM evento_tecnico e JOIN usuario_sistema u ON u.id_usuario=e.id_usuario "
-            + "WHERE e.id_ordem_servico=? ORDER BY e.id_evento DESC",id);
+            + "WHERE e.id_ordem_servico=? ORDER BY e.id_evento DESC", id);
+        for (Map<String,Object> row : rows) {
+            Object rawDados = row.remove("dados");
+            row.put("notificarCliente", Boolean.valueOf(extrairNotificarCliente(rawDados)));
+        }
+        return rows;
     }
     public List<Map<String,Object>> whatsappResumo(Long id){
         ordem(id);
@@ -48,8 +54,13 @@ public class TecnicoService {
         db.update("UPDATE ordem_servico SET diagnostico=?,servico_realizado=?,valor_servico=?,observacoes=?,"
             + "status='AGUARDANDO_APROVACAO',data_atualizacao=CURRENT_TIMESTAMP WHERE id_ordem_servico=?",
             r.getDiagnostico().trim(),r.getServicoRealizado().trim(),r.getValorServico(),r.getObservacoes(),id);
-        if(Boolean.TRUE.equals(r.getNotificarCliente())) whatsAppOutbox.register(ordem(id));
-        Map<String,Object> result=buscar(id);evento(id,tecnico,"ORCAMENTO_REGISTRADO",result);return result;
+        boolean notificarCliente=Boolean.TRUE.equals(r.getNotificarCliente());
+        if(notificarCliente) whatsAppOutbox.register(ordem(id));
+        Map<String,Object> result=buscar(id);
+        Map<String,Object> dados=new LinkedHashMap<>(result);
+        dados.put("notificarCliente",Boolean.valueOf(notificarCliente));
+        evento(id,tecnico,"ORCAMENTO_REGISTRADO",dados);
+        return result;
     }
     @Transactional
     public Map<String,Object> alterarStatus(Long id,String destino,String versao,UsuarioSistema tecnico){
@@ -92,5 +103,10 @@ public class TecnicoService {
     private void evento(Long id,UsuarioSistema tecnico,String tipo,Map<String,Object> dados){
         try{db.update("INSERT INTO evento_tecnico(id_ordem_servico,id_usuario,tipo,dados) VALUES(?,?,?,?)",id,tecnico.getIdUsuario(),tipo,json.writeValueAsString(dados));}
         catch(java.io.IOException ex){throw new IllegalStateException("Nao foi possivel registrar o historico tecnico.",ex);}
+    }
+    private boolean extrairNotificarCliente(Object rawDados){
+        if(rawDados==null)return false;
+        try{return json.readTree(rawDados.toString()).path("notificarCliente").asBoolean(false);}
+        catch(Exception ex){return false;}
     }
 }

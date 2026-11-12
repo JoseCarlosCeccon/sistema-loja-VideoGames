@@ -108,13 +108,20 @@ export function createWhatsAppApp({
         }
     }
 
-    let testRecipient = '';
+    const testRecipients = [];
     let testRecipientError = '';
     if (env.TEST_RECIPIENT && String(env.TEST_RECIPIENT).trim()) {
-        try {
-            testRecipient = normalizePhone(env.TEST_RECIPIENT);
-        } catch {
-            testRecipientError = 'TEST_RECIPIENT no .env não é um telefone brasileiro válido.';
+        const entries = String(env.TEST_RECIPIENT)
+            .split(/[,;]+/)
+            .map(item => item.trim())
+            .filter(Boolean);
+        for (const entry of entries) {
+            try {
+                testRecipients.push(normalizePhone(entry));
+            } catch {
+                testRecipientError = 'TEST_RECIPIENT no .env não é um telefone brasileiro válido.';
+                break;
+            }
         }
     }
 
@@ -145,13 +152,13 @@ export function createWhatsAppApp({
         if (sendToCustomers) {
             return { allowed: true };
         }
-        if (!testRecipient) {
+        if (!testRecipients.length) {
             return {
                 allowed: false,
                 reason: 'Envio bloqueado no modo seguro: configure TEST_RECIPIENT ou habilite SEND_TO_CUSTOMERS=true no .env.'
             };
         }
-        if (!sameBrazilianPhone(phone, testRecipient)) {
+        if (!testRecipients.some(allowedPhone => sameBrazilianPhone(phone, allowedPhone))) {
             return {
                 allowed: false,
                 reason: 'Envio bloqueado porque SEND_TO_CUSTOMERS=false e o telefone difere de TEST_RECIPIENT.'

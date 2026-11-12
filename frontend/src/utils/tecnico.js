@@ -20,3 +20,8 @@ export function benchAge(value,now=new Date()){
  const days=Math.max(0,Math.floor((Date.UTC(now.getFullYear(),now.getMonth(),now.getDate())-input.getTime())/86400000));
  return {days,label:days===0?'hoje':`há ${days} ${days===1?'dia':'dias'}`,tone:days>10?'danger':days>5?'warning':''};
 }
+export function tecnicoHistoryTitle(event){
+ if(event?.tipo==='APARELHO_PRONTO')return 'Aparelho marcado como pronto';
+ if(event?.tipo==='STATUS_ALTERADO')return 'Status alterado';
+ return event?.notificarCliente?'Orçamento registrado e avisado ao cliente':'Orçamento registrado';
+}

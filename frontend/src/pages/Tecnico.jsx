@@ -1,6 +1,6 @@
 import React,{useEffect,useRef,useState} from 'react';
 import {api} from '../services/api';
-import {canBudget,canReady,filterOrders,normalizeSearch,groupBoardOrders} from '../utils/tecnico';
+import {canBudget,canReady,filterOrders,normalizeSearch,groupBoardOrders,tecnicoHistoryTitle} from '../utils/tecnico';
 
 import ServiceOrderStatusBadge from '../components/ServiceOrderStatusBadge';
 import UserMenu from '../components/UserMenu';
@@ -92,7 +92,7 @@ export default function TecnicoPage({user,onLogout,themeMode,onToggleTheme}){
  {canBudget(selected.status)&&<div className="tm-form-footer"><p>O orçamento fica aguardando aprovação no atendimento. Use "Salvar e avisar cliente" para enviar automaticamente pelo WhatsApp.</p><div style={{display:'flex',flexWrap:'wrap',gap:'10px'}}><button type="submit" className="tm-button tm-secondary" disabled={saving||conflict}>{saving&&savingAction==='save'?'Salvando…':'Salvar orçamento'}</button><button type="button" className="tm-button tm-primary" disabled={saving||conflict} onClick={e=>save(e,true)}><Icon name="check"/>{saving&&savingAction==='notify'?'Salvando e avisando…':'Salvar e avisar cliente'}</button></div></div>}</form>
  {canReady(selected.status)&&<div className="tm-ready"><Icon name="check"/><div><h3>Serviço concluído?</h3><p>Marque o aparelho como pronto para o atendimento organizar a retirada.</p></div>{!readyConfirm?<button className="tm-button tm-primary" disabled={saving||conflict} onClick={()=>setReadyConfirm(true)}>Marcar como pronto</button>:<div className="tm-ready-confirm"><p>Confirma que o aparelho foi reparado e testado?</p><div><button className="tm-button tm-secondary" onClick={()=>setReadyConfirm(false)} disabled={saving}>Cancelar</button><button className="tm-button tm-primary" onClick={markReady} disabled={saving}>{saving?'Salvando…':'Confirmar aparelho pronto'}</button></div></div>}</div>}
  {selected.status==='PRONTO'&&<div className="tm-feedback tm-success">Aparelho pronto. A entrega e o pagamento são registrados pelo atendimento.</div>}</section>
- <section className="tm-detail"><div className="tm-detail-heading"><h2>Histórico da área técnica</h2></div>{history.length?<ol className="tm-history">{history.map(e=><li key={e.id}><span className="tm-history-dot"/><div><strong>{e.tipo==='APARELHO_PRONTO'?'Aparelho marcado como pronto':e.tipo==='STATUS_ALTERADO'?'Status alterado':'Orçamento registrado'}</strong><span>{technicianName(e.tecnico)} · {e.data}</span></div></li>)}</ol>:<p className="tm-helper">Nenhuma atualização registrada pela área técnica nesta OS.</p>}</section></>}
+ <section className="tm-detail"><div className="tm-detail-heading"><h2>Histórico da área técnica</h2></div>{history.length?<ol className="tm-history">{history.map(e=><li key={e.id}><span className="tm-history-dot"/><div><strong>{tecnicoHistoryTitle(e)}</strong><span>{technicianName(e.tecnico)} · {e.data}</span></div></li>)}</ol>:<p className="tm-helper">Nenhuma atualização registrada pela área técnica nesta OS.</p>}</section></>}
  </main></div>
 }
 function Empty({children}){return <div className="tm-empty"><Icon name="search"/><p>{children}</p></div>}

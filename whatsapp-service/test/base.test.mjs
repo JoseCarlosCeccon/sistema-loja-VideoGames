@@ -74,7 +74,7 @@ test('dois modelos configuraveis e sem interpolacao de codigo', () => {
     }, {});
     assert.match(pronto, /Ana/);
     assert.match(pronto, /OS #4/);
-    assert.match(pronto, /disponível para retirada/i);
+    assert.match(pronto, /está pronto/i);
     assert.throws(() => renderMessage({ type: 'OUTRO' }, {}));
 });
 
@@ -149,7 +149,7 @@ test('servidor HTTP exige chave, suporta dry-run e evita duplicacao no /send', a
             WHATSAPP_SECRET: secret,
             DRY_RUN: 'false',
             EXPECTED_SENDER: '5528999990000',
-            TEST_RECIPIENT: '5528999991234',
+            TEST_RECIPIENT: '5528999991234, 5528999997777',
             SEND_TO_CUSTOMERS: 'false'
         },
         queueFile: ':memory:',
@@ -159,7 +159,9 @@ test('servidor HTTP exige chave, suporta dry-run e evita duplicacao no /send', a
             state.senderPhone = '5528999990000';
             return {
                 async getNumberId(phone) {
-                    return phone.endsWith('99991234') ? { _serialized: '552899991234@c.us' } : null;
+                    if (phone.endsWith('99991234')) return { _serialized: '552899991234@c.us' };
+                    if (phone.endsWith('99997777')) return { _serialized: '552899997777@c.us' };
+                    return null;
                 },
                 async sendMessage(jid, text) {
                     sentMessages.push({ jid, text });
@@ -205,6 +207,15 @@ test('servidor HTTP exige chave, suporta dry-run e evita duplicacao no /send', a
         assert.equal(secondSend.status, 200);
         assert.equal(secondSend.body.deduplicated, true);
         assert.equal(sentMessages.length, 1);
+
+        const secondAllowed = await httpJson(port, 'POST', '/send', { 'X-Integration-Key': secret }, {
+            ...event,
+            key: 'os-77-segundo-teste',
+            phone: '(28) 99999-7777'
+        });
+        assert.equal(secondAllowed.status, 200);
+        assert.equal(secondAllowed.body.status, 'ENVIADO');
+        assert.equal(sentMessages.length, 2);
 
         const blockedSend = await httpJson(port, 'POST', '/send', { 'X-Integration-Key': secret }, {
             ...event,
