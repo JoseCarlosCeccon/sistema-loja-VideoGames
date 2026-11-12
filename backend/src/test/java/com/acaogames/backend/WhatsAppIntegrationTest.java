@@ -286,7 +286,7 @@ class WhatsAppIntegrationTest {
         assertTrue(previewOrc.contains("Carlos Eduardo"));
         assertTrue(previewOrc.contains("#" + os.getIdOrdemServico()));
         assertTrue(previewOrc.contains("Substituição da porta HDMI"));
-        assertTrue(previewOrc.contains("280,00"));
+        assertTrue(previewOrc.contains("280,00 à vista"));
 
         // Alterar valor do orçamento gera uma nova notificação distinta
         String versaoNovoValor = posOrcamento.get("versao").toString();

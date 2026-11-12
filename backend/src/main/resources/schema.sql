@@ -80,6 +80,8 @@ CREATE TABLE IF NOT EXISTS ordem_servico (
     diagnostico TEXT,
     servico_realizado TEXT,
     valor_servico NUMERIC(10,2),
+    valor_servico_prazo NUMERIC(10,2),
+    parcelas_prazo INTEGER DEFAULT 5,
     data_saida DATE,
     garantia_dias INTEGER NOT NULL DEFAULT 0,
     observacoes TEXT,

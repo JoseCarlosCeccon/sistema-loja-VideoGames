@@ -139,6 +139,65 @@
 .technician-shell .user-menu__identity span { color: var(--muted-foreground); }
 .technician-shell .user-menu__logout { color: var(--secondary-foreground); border-radius: var(--radius); }
 .technician-shell .user-menu__logout:hover { background: var(--destructive); color: var(--destructive-foreground); }
+
+/* User menu dropdown & logout contrast fix */
+.technician-shell.tm-light .user-menu__dropdown {
+  background: #ffffff;
+  border: 1px solid #d1d5db;
+  box-shadow: 0 10px 25px -5px rgba(0, 0, 0, 0.1), 0 8px 10px -6px rgba(0, 0, 0, 0.1);
+}
+
+.technician-shell.tm-light .user-menu__identity strong {
+  color: #111827;
+}
+
+.technician-shell.tm-light .user-menu__identity span {
+  color: #4b5563;
+}
+
+.technician-shell.tm-light .user-menu__logout {
+  background: #fef2f2;
+  color: #dc2626;
+  border: 1px solid #fecaca;
+  font-weight: 600;
+  cursor: pointer;
+  transition: all 0.2s ease;
+}
+
+.technician-shell.tm-light .user-menu__logout:hover {
+  background: #dc2626;
+  color: #ffffff;
+  border-color: #dc2626;
+}
+
+.technician-shell.tm-dark .user-menu__dropdown {
+  background: #1f2937;
+  border: 1px solid #374151;
+  box-shadow: 0 10px 25px -5px rgba(0, 0, 0, 0.5), 0 8px 10px -6px rgba(0, 0, 0, 0.5);
+}
+
+.technician-shell.tm-dark .user-menu__identity strong {
+  color: #f9fafb;
+}
+
+.technician-shell.tm-dark .user-menu__identity span {
+  color: #9ca3af;
+}
+
+.technician-shell.tm-dark .user-menu__logout {
+  background: rgba(239, 68, 68, 0.15);
+  color: #f87171;
+  border: 1px solid rgba(239, 68, 68, 0.3);
+  font-weight: 600;
+  cursor: pointer;
+  transition: all 0.2s ease;
+}
+
+.technician-shell.tm-dark .user-menu__logout:hover {
+  background: #ef4444;
+  color: #ffffff;
+  border-color: #ef4444;
+}
 .technician-shell button:focus-visible,
 .technician-shell input:focus-visible,
 .technician-shell select:focus-visible,

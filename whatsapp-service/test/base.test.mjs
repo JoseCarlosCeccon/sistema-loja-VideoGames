@@ -1,4 +1,4 @@
-import { test } from 'node:test';
+﻿import { test } from 'node:test';
 import assert from 'node:assert/strict';
 import http from 'node:http';
 import {
@@ -57,6 +57,9 @@ test('dois modelos configuraveis e sem interpolacao de codigo', () => {
         cliente: 'Ana',
         equipamento: 'Sony PlayStation 5',
         valor: '180,00',
+        valor_vista: '180,00',
+        valor_prazo: '200,00',
+        parcelas: '5',
         diagnostico: 'HDMI',
         servico: 'Troca do conector HDMI'
     }, {});
@@ -64,7 +67,8 @@ test('dois modelos configuraveis e sem interpolacao de codigo', () => {
     assert.match(orcamento, /OS #4/);
     assert.match(orcamento, /Sony PlayStation 5/);
     assert.match(orcamento, /Troca do conector HDMI/);
-    assert.match(orcamento, /180,00/);
+    assert.match(orcamento, /180,00 à vista/);
+    assert.match(orcamento, /200,00 à prazo em até 5x/);
 
     const pronto = renderMessage({
         type: 'PRONTO',

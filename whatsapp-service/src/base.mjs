@@ -1,4 +1,4 @@
-import { DatabaseSync } from 'node:sqlite';
+﻿import { DatabaseSync } from 'node:sqlite';
 
 export function normalizePhone(value) {
     let p = String(value || '').replace(/\D/g, '');
@@ -56,17 +56,24 @@ export function renderMessage(e, t, agora = new Date()) {
                 : 'Boa noite';
 
     const defaults = {
-        ORCAMENTO: '{saudacao}, {cliente}! Aqui é da Ação Games🎮👾.\nO orçamento da OS #{os} ({equipamento}) está pronto:\n\nServiço proposto: {servico}\n\nValor do orçamento: R$ {valor}\n\nDiagnóstico: {diagnostico}\nAguardamos seu retorno!',
+        ORCAMENTO: '{saudacao}, {cliente}! Aqui é da Ação Games🎮👾.\nO orçamento da OS #{os} ({equipamento}) está pronto:\n\nServiço proposto: {servico}\n\nValor do orçamento:\nR$ {valor_prazo} à prazo em até {parcelas}x\nR$ {valor_vista} à vista\n\nDiagnóstico: {diagnostico}\nAguardamos seu retorno!',
         PRONTO: '{saudacao}, {cliente}! Seu aparelho {equipamento} (OS #{os})!\n está pronto.🎮👾'
     };
 
     if (!defaults[e.type]) throw Error('Tipo de aviso invalido');
 
+    const mapped = {
+        ...e,
+        valor_vista: e.valor_vista ?? e.valor ?? '',
+        valor_prazo: e.valor_prazo ?? e.valor ?? '',
+        parcelas: e.parcelas ?? '5'
+    };
+
     return (t?.[e.type] || defaults[e.type]).replace(
-        /\{(saudacao|cliente|os|equipamento|diagnostico|servico|valor)\}/g,
+        /\{(saudacao|cliente|os|equipamento|diagnostico|servico|valor|valor_vista|valor_prazo|parcelas)\}/g,
         (_, key) => key === 'saudacao'
             ? saudacao
-            : String(e[key] ?? '')
+            : String(mapped[key] ?? '')
     );
 }
 

@@ -20,7 +20,9 @@ public class WhatsAppTemplateRenderer {
             "{saudacao}, {cliente}! Aqui é da Ação Games🎮👾.\n"
                     + "O orçamento da OS #{os} ({equipamento}) está pronto:\n\n"
                     + "Serviço proposto: {servico}\n\n"
-                    + "Valor do orçamento: R$ {valor}\n\n"
+                    + "Valor do orçamento:\n"
+                    + "R$ {valor_prazo} à prazo em até {parcelas}x\n"
+                    + "R$ {valor_vista} à vista\n\n"
                     + "Diagnóstico: {diagnostico}\n"
                     + "Aguardamos seu retorno!";
 
@@ -78,6 +80,9 @@ public class WhatsAppTemplateRenderer {
                 .replace("{equipamento}", stringValue(event.get("equipamento")))
                 .replace("{diagnostico}", stringValue(event.get("diagnostico")))
                 .replace("{servico}", stringValue(event.get("servico")))
+                .replace("{valor_prazo}", stringValue(event.getOrDefault("valor_prazo", event.get("valor"))))
+                .replace("{parcelas}", stringValue(event.getOrDefault("parcelas", "5")))
+                .replace("{valor_vista}", stringValue(event.getOrDefault("valor_vista", event.get("valor"))))
                 .replace("{valor}", stringValue(event.get("valor")));
     }
 

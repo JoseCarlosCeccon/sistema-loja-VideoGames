@@ -151,6 +151,8 @@ public class OrdemServicoService {
         ordemServico.setDiagnostico(request.getDiagnostico());
         ordemServico.setServicoRealizado(request.getServicoRealizado());
         ordemServico.setValorServico(request.getValorServico());
+        ordemServico.setValorServicoPrazo(request.getValorServicoPrazo());
+        ordemServico.setParcelasPrazo(request.getParcelasPrazo() == null ? 5 : request.getParcelasPrazo());
         ordemServico.setDataSaida(request.getDataSaida());
         ordemServico.setObservacoes(request.getObservacoes());
     }

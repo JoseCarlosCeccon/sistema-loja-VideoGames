@@ -120,17 +120,31 @@ public class WhatsAppOutbox implements CommandLineRunner {
 
             Map<String, Object> payload = new LinkedHashMap<String, Object>(dedup);
             if ("ORCAMENTO".equals(type)) {
-                String valor = os.getValorServico().setScale(2, RoundingMode.HALF_UP).toPlainString().replace('.', ',');
+                String valorVista = os.getValorServico().setScale(2, RoundingMode.HALF_UP).toPlainString().replace('.', ',');
+                java.math.BigDecimal prazoBd = os.getValorServicoPrazo() != null ? os.getValorServicoPrazo() : os.getValorServico();
+                String valorPrazo = prazoBd.setScale(2, RoundingMode.HALF_UP).toPlainString().replace('.', ',');
+                int parcelas = (os.getParcelasPrazo() != null && os.getParcelasPrazo() > 0) ? os.getParcelasPrazo() : 5;
+
                 dedup.put("diagnostico", safeTrim(os.getDiagnostico()));
                 dedup.put("servico", safeTrim(os.getServicoRealizado()));
-                dedup.put("valor", valor);
+                dedup.put("valor", valorVista);
+                dedup.put("valor_vista", valorVista);
+                dedup.put("valor_prazo", valorPrazo);
+                dedup.put("parcelas", String.valueOf(parcelas));
+
                 payload.put("diagnostico", safeTrim(os.getDiagnostico()));
                 payload.put("servico", safeTrim(os.getServicoRealizado()));
-                payload.put("valor", valor);
+                payload.put("valor", valorVista);
+                payload.put("valor_vista", valorVista);
+                payload.put("valor_prazo", valorPrazo);
+                payload.put("parcelas", String.valueOf(parcelas));
             } else {
                 payload.put("diagnostico", "");
                 payload.put("servico", "");
                 payload.put("valor", "");
+                payload.put("valor_vista", "");
+                payload.put("valor_prazo", "");
+                payload.put("parcelas", "");
             }
 
             String key = Base64.getUrlEncoder().withoutPadding().encodeToString(

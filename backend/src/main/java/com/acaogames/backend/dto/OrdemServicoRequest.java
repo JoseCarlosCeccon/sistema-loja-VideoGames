@@ -25,6 +25,8 @@ public class OrdemServicoRequest {
     private String diagnostico;
     private String servicoRealizado;
     private BigDecimal valorServico;
+    private BigDecimal valorServicoPrazo;
+    private Integer parcelasPrazo;
     private LocalDate dataSaida;
     private String observacoes;
     private Boolean notificarCliente;
@@ -115,6 +117,22 @@ public class OrdemServicoRequest {
 
     public void setValorServico(BigDecimal valorServico) {
         this.valorServico = valorServico;
+    }
+
+    public BigDecimal getValorServicoPrazo() {
+        return valorServicoPrazo;
+    }
+
+    public void setValorServicoPrazo(BigDecimal valorServicoPrazo) {
+        this.valorServicoPrazo = valorServicoPrazo;
+    }
+
+    public Integer getParcelasPrazo() {
+        return parcelasPrazo;
+    }
+
+    public void setParcelasPrazo(Integer parcelasPrazo) {
+        this.parcelasPrazo = parcelasPrazo;
     }
 
     public LocalDate getDataSaida() {

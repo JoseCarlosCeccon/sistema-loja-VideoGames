@@ -51,9 +51,9 @@ public class TecnicoService {
         if(!Arrays.asList("RECEBIDO","EM_ANALISE","AGUARDANDO_APROVACAO","NAO_AUTORIZADO").contains(os.getStatus()))
             throw new BadRequestException("O status atual nao permite registrar um novo orcamento.");
         // Atualização estreita: cadastro, garantia, entrada, responsável da OS e caixa são preservados.
-        db.update("UPDATE ordem_servico SET diagnostico=?,servico_realizado=?,valor_servico=?,observacoes=?,"
+        db.update("UPDATE ordem_servico SET diagnostico=?,servico_realizado=?,valor_servico=?,valor_servico_prazo=?,parcelas_prazo=?,observacoes=?,"
             + "status='AGUARDANDO_APROVACAO',data_atualizacao=CURRENT_TIMESTAMP WHERE id_ordem_servico=?",
-            r.getDiagnostico().trim(),r.getServicoRealizado().trim(),r.getValorServico(),r.getObservacoes(),id);
+            r.getDiagnostico().trim(),r.getServicoRealizado().trim(),r.getValorServico(),r.getValorServicoPrazo(),r.getParcelasPrazo() == null ? 5 : r.getParcelasPrazo(),r.getObservacoes(),id);
         boolean notificarCliente=Boolean.TRUE.equals(r.getNotificarCliente());
         if(notificarCliente) whatsAppOutbox.register(ordem(id));
         Map<String,Object> result=buscar(id);
@@ -94,7 +94,7 @@ public class TecnicoService {
         m.put("equipamento",os.getEquipamento().getMarca()+" · "+os.getEquipamento().getModelo());
         m.put("numeroSerie",os.getNumeroSerie());m.put("cor",os.getCor());m.put("dataEntrada",os.getDataEntrada());m.put("dataSaida",os.getDataSaida());
         m.put("status",os.getStatus());m.put("problemaRelatado",os.getProblemaRelatado());m.put("diagnostico",os.getDiagnostico());
-        m.put("servicoRealizado",os.getServicoRealizado());m.put("valorServico",os.getValorServico());
+        m.put("servicoRealizado",os.getServicoRealizado());m.put("valorServico",os.getValorServico());m.put("valorServicoPrazo",os.getValorServicoPrazo());m.put("parcelasPrazo",os.getParcelasPrazo()==null?5:os.getParcelasPrazo());
         m.put("observacoes",os.getObservacoes());m.put("dataAtualizacao",os.getDataAtualizacao());
         try{m.put("versao",Base64.getUrlEncoder().withoutPadding().encodeToString(MessageDigest.getInstance("SHA-256").digest(json.writeValueAsBytes(m))));}
         catch(Exception ex){throw new IllegalStateException("Nao foi possivel identificar a versao da OS.",ex);}

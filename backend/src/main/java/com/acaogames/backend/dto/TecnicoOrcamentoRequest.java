@@ -8,6 +8,8 @@ public class TecnicoOrcamentoRequest {
     @NotBlank @Size(max=5000) private String diagnostico;
     @NotBlank @Size(max=5000) private String servicoRealizado;
     @NotNull @DecimalMin("0.00") @Digits(integer=8,fraction=2) private BigDecimal valorServico;
+    @DecimalMin("0.00") @Digits(integer=8,fraction=2) private BigDecimal valorServicoPrazo;
+    @Min(1) @Max(24) private Integer parcelasPrazo;
     @Size(max=5000) private String observacoes;
     private Boolean notificarCliente;
     public String getVersao(){return versao;}
@@ -18,6 +20,10 @@ public class TecnicoOrcamentoRequest {
     public void setServicoRealizado(String v){servicoRealizado=v;}
     public BigDecimal getValorServico(){return valorServico;}
     public void setValorServico(BigDecimal v){valorServico=v;}
+    public BigDecimal getValorServicoPrazo(){return valorServicoPrazo;}
+    public void setValorServicoPrazo(BigDecimal v){valorServicoPrazo=v;}
+    public Integer getParcelasPrazo(){return parcelasPrazo;}
+    public void setParcelasPrazo(Integer v){parcelasPrazo=v;}
     public String getObservacoes(){return observacoes;}
     public void setObservacoes(String v){observacoes=v;}
     public Boolean getNotificarCliente(){return notificarCliente;}
