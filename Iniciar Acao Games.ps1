@@ -29,6 +29,29 @@ function Test-Port {
 
 Write-Host "Iniciando Acao Games..." -ForegroundColor Cyan
 
+$WhatsAppEnv = Join-Path $Root "whatsapp-service\.env"
+$WhatsAppScript = Join-Path $Root "scripts\start-whatsapp.ps1"
+$WhatsAppEnabled = $false
+$WhatsAppProvider = "local_web"
+if (Test-Path -LiteralPath $WhatsAppEnv) {
+    foreach ($line in Get-Content -LiteralPath $WhatsAppEnv) {
+        $t = $line.Trim()
+        if ($t -match '^WHATSAPP_ENABLED=(.*)$' -and $Matches[1].Trim().ToLowerInvariant() -eq 'true') {
+            $WhatsAppEnabled = $true
+        }
+        if ($t -match '^WHATSAPP_PROVIDER=(.*)$') {
+            $WhatsAppProvider = $Matches[1].Trim().ToLowerInvariant()
+        }
+    }
+}
+if ($WhatsAppEnabled -and $WhatsAppProvider -ne 'cloud_api' -and (Test-Path -LiteralPath $WhatsAppScript)) {
+    Write-Host "Iniciando servico local de WhatsApp..." -ForegroundColor Cyan
+    Start-Process -FilePath powershell.exe `
+        -ArgumentList "-NoExit -ExecutionPolicy Bypass -File `"$WhatsAppScript`"" `
+        -WorkingDirectory $Root `
+        -WindowStyle Normal
+}
+
 # Reiniciar pelo atalho deve carregar o JAR e a configuracao atuais.
 # Os scripts individuais encerram os processos anteriores das respectivas portas.
 Start-Process -FilePath powershell.exe `

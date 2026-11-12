@@ -35,6 +35,10 @@ public class TecnicoService {
             + "FROM evento_tecnico e JOIN usuario_sistema u ON u.id_usuario=e.id_usuario "
             + "WHERE e.id_ordem_servico=? ORDER BY e.id_evento DESC",id);
     }
+    public List<Map<String,Object>> whatsappResumo(Long id){
+        ordem(id);
+        return whatsAppOutbox.listarResumoTecnicoPorOs(id);
+    }
     @Transactional
     public Map<String,Object> orcamento(Long id, TecnicoOrcamentoRequest r, UsuarioSistema tecnico){
         OrdemServico os=ordem(id); conferirVersao(os,r.getVersao());
@@ -44,7 +48,8 @@ public class TecnicoService {
         db.update("UPDATE ordem_servico SET diagnostico=?,servico_realizado=?,valor_servico=?,observacoes=?,"
             + "status='AGUARDANDO_APROVACAO',data_atualizacao=CURRENT_TIMESTAMP WHERE id_ordem_servico=?",
             r.getDiagnostico().trim(),r.getServicoRealizado().trim(),r.getValorServico(),r.getObservacoes(),id);
-        whatsAppOutbox.register(ordem(id)); Map<String,Object> result=buscar(id);evento(id,tecnico,"ORCAMENTO_REGISTRADO",result);return result;
+        if(Boolean.TRUE.equals(r.getNotificarCliente())) whatsAppOutbox.register(ordem(id));
+        Map<String,Object> result=buscar(id);evento(id,tecnico,"ORCAMENTO_REGISTRADO",result);return result;
     }
     @Transactional
     public Map<String,Object> alterarStatus(Long id,String destino,String versao,UsuarioSistema tecnico){

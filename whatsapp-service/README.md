@@ -1,52 +1,57 @@
-# WhatsApp local — base da integração
+# Serviço local de WhatsApp (`whatsapp-service`)
 
-O PC da loja hospeda o Java e este serviço Node.js. Integração não oficial via whatsapp-web.js. A conexão pode cair ou ser restringida pelo WhatsApp. Nenhuma mensagem foi enviada na implantação desta base.
+Serviço Node.js que executa no computador servidor da Ação Games para integrar o sistema Java/Spring Boot com o WhatsApp Web local via `whatsapp-web.js`.
 
-## Estado entregue
+> **Importante:** Quando o backend estiver configurado com `WHATSAPP_PROVIDER=cloud_api` (API oficial da Meta), este processo local não é necessário — o próprio backend envia diretamente para `graph.facebook.com`.
 
-- `.env` local criado com chave aleatória; não publicar nem copiar para o GitHub.
-- `DRY_RUN=true`, `WHATSAPP_ENABLED=false`, `SEND_TO_CUSTOMERS=false`.
-- Simulação inicia sem instalar dependências. Requer Node 22.14 ou superior.
-- Java só cria novos avisos quando WHATSAPP_ENABLED=true estiver carregado na inicialização.
-- Eventos antigos do histórico técnico não são importados.
+## O que esta camada faz
 
-## Iniciar em simulação
+- Escuta apenas localmente em `127.0.0.1` (`PORT=3001`), protegida por `X-Integration-Key` (`WHATSAPP_SECRET`).
+- Formata e renderiza os modelos de `templates.json` (`ORCAMENTO` e `PRONTO`) em português, respeitando horário de Brasília (`Bom dia` / `Boa tarde` / `Boa noite`).
+- Possui fila idempotente própria em `data/queue.db` e suporte síncrono em `POST /send` (usado pelo `WhatsAppOutbox` do Java) além de `GET /status`, `POST /events`, `GET /messages/:key`, `POST /messages/:key/confirm` e `POST /messages/:key/cancel`.
+- Trata números brasileiros com e sem o 9º dígito (`getNumberId`) antes de enviar.
+- Detecta automaticamente Chrome ou Edge instalados no Windows (ou utiliza `PUPPETEER_EXECUTABLE_PATH`), evitando falha por navegador não baixado pelo Puppeteer.
 
-Execute `scripts/start-whatsapp.ps1` a partir do projeto. O serviço escuta somente em 127.0.0.1:3001. O Java utiliza a mesma chave, carregada por `start-backend.ps1`. A simulação armazena eventos, mas nunca os considera enviados e não conecta ao WhatsApp.
+## Modelos editáveis (`templates.json`)
 
-O serviço é iniciado separadamente de propósito: não é registrado como serviço Windows nem abre portas no firewall. Para uso contínuo, o processo precisa permanecer funcionando junto ao sistema.
+Edite `whatsapp-service/templates.json` para ajustar os textos mantendo os marcadores entre chaves:
 
-## Campos para configurar depois
+- `ORCAMENTO`: `{saudacao}`, `{cliente}`, `{os}`, `{equipamento}`, `{diagnostico}`, `{servico}`, `{valor}`
+- `PRONTO`: `{saudacao}`, `{cliente}`, `{os}`, `{equipamento}`
 
-| Campo | Uso |
+Após editar `templates.json`, reinicie o backend Java e o `whatsapp-service` para que o preview e o envio reflitam o novo texto.
+
+## Variáveis em `.env`
+
+Nunca versione `.env` ou `data/` (ambos estão no `.gitignore`).
+
+| Variável | Descrição |
 |---|---|
-| EXPECTED_SENDER | Número do WhatsApp Business da loja, com 55 e DDD |
-| TEST_RECIPIENT | Número autorizado para teste, com 55 e DDD |
-| WHATSAPP_ENABLED | Habilita geração e encaminhamento de novos avisos no Java |
-| DRY_RUN | true impede conexão e envio; false permite conexão por QR |
-| SEND_TO_CUSTOMERS | false permite apenas eventos destinados ao número TEST_RECIPIENT |
-| WHATSAPP_SECRET | Chave compartilhada entre Java e Node; já gerada localmente |
+| `PORT` | Porta local do serviço Node (padrão `3001`). |
+| `WHATSAPP_SECRET` | Chave compartilhada entre backend Java e Node (mínimo 32 caracteres). |
+| `WHATSAPP_ENABLED` | `true` para habilitar o enfileiramento e envio no backend Java. |
+| `WHATSAPP_PROVIDER` | `local_web` (WhatsApp Web local) ou `cloud_api` (API oficial Meta). |
+| `WHATSAPP_URL` | Endereço local do serviço Node (padrão `http://127.0.0.1:3001`). |
+| `WHATSAPP_MAX_ATTEMPTS` | Máximo de tentativas automáticas antes de marcar como `FALHA` (padrão `3`). |
+| `DRY_RUN` | `true` mantém simulação sem abrir navegador; `false` habilita conexão via QR Code. |
+| `SEND_TO_CUSTOMERS` | `false` limita o envio ao número `TEST_RECIPIENT`; `true` libera clientes reais. |
+| `EXPECTED_SENDER` | Número WhatsApp Business conectado (`55` + DDD + número). |
+| `TEST_RECIPIENT` | Número autorizado para testes reais antes de liberar `SEND_TO_CUSTOMERS=true`. |
+| `PUPPETEER_EXECUTABLE_PATH` | Opcional: caminho explícito para `chrome.exe` ou `msedge.exe`. |
 
-Para conectar realmente: instalar dependências com `npm install` nesta pasta; preencher EXPECTED_SENDER e TEST_RECIPIENT; manter SEND_TO_CUSTOMERS=false; mudar DRY_RUN=false e reiniciar o serviço. Escanear o QR Code no WhatsApp Business da loja em Aparelhos conectados. Ele usa uma sessão própria; não controla a aba que já estava aberta.
+## Limitações e riscos (`local_web`)
 
-Para testar o fluxo completo: WHATSAPP_ENABLED=true, reiniciar backend, cadastrar uma OS de teste cujo cliente tenha telefone TEST_RECIPIENT. Registrar orçamento e marcar pronto somente após autorização. Os avisos para outros números são bloqueados neste modo, não redirecionados ao telefone de teste. Não habilitar clientes reais sem revisar os testes e a fila.
+- A integração não oficial (`whatsapp-web.js`) simula um navegador WhatsApp Web com sessão persistida em `data/session`. Ela não controla a aba manual aberta no Chrome/Edge do atendente e não precisa estar aberta no PC ou celular do técnico.
+- Pode desconectar com atualizações do WhatsApp Web ou sofrer restrições/bloqueios caso seja usada para envios em volume fora das políticas do WhatsApp.
+- Em quedas durante o envio, o registro fica como `INCERTO` e não é reenviado automaticamente até conferência e clique em **Tentar novamente** na tela do sistema.
 
-## Mensagens
+## Inicialização e testes
 
-Editar `templates.json` e reiniciar o Node. Marcadores: {cliente}, {os}, {equipamento}, {diagnostico}, {servico}, {valor}. Não adicionar instruções de código: os modelos são apenas texto. As origens são o cliente e aparelho da OS e os campos do orçamento. Orçamentos sem diagnóstico, serviço ou valor não geram aviso.
+```powershell
+# Na pasta whatsapp-service
+npm install
+npm test
 
-## Filas e recuperação
-
-Java mantém `whatsapp_outbox` no SQLite da loja e encaminha ao Node a cada 10 segundos. Uma falha de conexão não cancela o registro da OS. Após cinco falhas, o registro continua pendente e exige inspeção; não existe reenvio infinito. ENC​​AMINHADO significa aceito pelo Node, não enviado ao cliente.
-
-Node mantém `data/queue.db`: PENDENTE, PROCESSANDO, ENVIADO, BLOQUEADO, INCERTO, EXPIRADO. ENVIADO significa retorno com identificador pelo cliente Web, não confirmação de entrega ou leitura. Eventos PROCESSANDO no momento de uma queda passam a INCERTO na próxima inicialização. Resultados incertos não são reenviados automaticamente. Conferir a conversa antes de qualquer intervenção manual. Avisos pendentes com mais de 24 horas expiram. Não há tela de gestão ou reenvio nesta base.
-
-A chave de deduplicação depende de OS, tipo e conteúdo. Uma mudança de orçamento produz novo aviso; salvar o mesmo conteúdo não. A mesma mensagem PRONTO com conteúdo idêntico não será reenviada se o status voltar e avançar novamente.
-
-`GET http://127.0.0.1:3001/status` exige cabeçalho X-Integration-Key com a chave local e retorna modo, conexão e contagem por status. `POST /events` é interno e autenticado. Não expor esse serviço à internet.
-
-Os arquivos em data/ contêm sessão autenticada e mensagens: não versionar ou compartilhar. Backups locais devem protegê-los como credenciais e dados de clientes.
-
-## Fora desta etapa
-
-Instalação das dependências opcionais, conexão por QR e envio real; confirmação de entrega/leitura; gestão gráfica da fila; consentimento do cliente; mudanças no roteador/firewall; início automático com Windows. O canal de envio pode ser substituído pela API oficial posteriormente.
+# Iniciar serviço local (pela raiz do projeto)
+.\scripts\start-whatsapp.ps1
+```

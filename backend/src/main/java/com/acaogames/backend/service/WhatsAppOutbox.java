@@ -1,44 +1,581 @@
 package com.acaogames.backend.service;
 
+import com.acaogames.backend.exception.BadRequestException;
+import com.acaogames.backend.exception.ResourceNotFoundException;
 import com.acaogames.backend.model.OrdemServico;
+import com.acaogames.backend.repository.OrdemServicoRepository;
+import com.acaogames.backend.service.whatsapp.LocalWhatsAppWebSender;
+import com.acaogames.backend.service.whatsapp.MetaCloudWhatsAppSender;
+import com.acaogames.backend.service.whatsapp.WhatsAppDispatchRequest;
+import com.acaogames.backend.service.whatsapp.WhatsAppPhoneFormatter;
+import com.acaogames.backend.service.whatsapp.WhatsAppProviderStatus;
+import com.acaogames.backend.service.whatsapp.WhatsAppSendResult;
+import com.acaogames.backend.service.whatsapp.WhatsAppSender;
+import com.acaogames.backend.service.whatsapp.WhatsAppTemplateRenderer;
+import com.fasterxml.jackson.core.type.TypeReference;
 import com.fasterxml.jackson.databind.ObjectMapper;
-import java.util.*;
-import java.net.*;
+import java.math.RoundingMode;
 import java.nio.charset.StandardCharsets;
 import java.security.MessageDigest;
+import java.util.ArrayList;
+import java.util.Base64;
+import java.util.LinkedHashMap;
+import java.util.List;
+import java.util.Map;
+import java.util.Optional;
+import java.util.concurrent.locks.ReentrantLock;
 import org.springframework.beans.factory.annotation.Value;
 import org.springframework.boot.CommandLineRunner;
 import org.springframework.core.annotation.Order;
 import org.springframework.jdbc.core.JdbcTemplate;
-import org.springframework.scheduling.annotation.*;
+import org.springframework.scheduling.annotation.EnableScheduling;
+import org.springframework.scheduling.annotation.Scheduled;
 import org.springframework.stereotype.Component;
 
-@Component @EnableScheduling @Order(110)
+@Component
+@EnableScheduling
+@Order(110)
 public class WhatsAppOutbox implements CommandLineRunner {
-    private final JdbcTemplate db; private final ObjectMapper json;
-    @Value("${WHATSAPP_ENABLED:false}") private boolean enabled;
-    @Value("${WHATSAPP_SECRET:}") private String secret;
-    @Value("${WHATSAPP_URL:http://127.0.0.1:3001/events}") private String url;
-    public WhatsAppOutbox(JdbcTemplate db,ObjectMapper json){this.db=db;this.json=json;}
-    @Override public void run(String... args){db.execute("CREATE TABLE IF NOT EXISTS whatsapp_outbox(id INTEGER PRIMARY KEY,event_key TEXT UNIQUE NOT NULL,payload TEXT NOT NULL,status TEXT NOT NULL DEFAULT 'PENDENTE',tentativas INTEGER NOT NULL DEFAULT 0,criado INTEGER NOT NULL)");}
-    public void register(OrdemServico os){
-        if(!enabled)return;String type="AGUARDANDO_APROVACAO".equals(os.getStatus())?"ORCAMENTO":"PRONTO".equals(os.getStatus())?"PRONTO":null;if(type==null)return;
-        if("ORCAMENTO".equals(type)&&(os.getValorServico()==null||os.getDiagnostico()==null||os.getDiagnostico().trim().isEmpty()||os.getServicoRealizado()==null||os.getServicoRealizado().trim().isEmpty()))return;
-        Map<String,Object> e=new LinkedHashMap<>();e.put("type",type);e.put("os",os.getIdOrdemServico());e.put("cliente",os.getCliente().getNome());e.put("phone",os.getCliente().getTelefone());e.put("equipamento",os.getEquipamento().getModelo());e.put("diagnostico",os.getDiagnostico());e.put("servico",os.getServicoRealizado());
-        e.put("valor",os.getValorServico()==null?"":os.getValorServico().setScale(2,java.math.RoundingMode.HALF_UP).toPlainString().replace('.',','));
-        try{String key=Base64.getUrlEncoder().withoutPadding().encodeToString(MessageDigest.getInstance("SHA-256").digest(json.writeValueAsBytes(e)));e.put("key",key);
-        db.update("INSERT OR IGNORE INTO whatsapp_outbox(event_key,payload,criado) VALUES(?,?,?)",key,json.writeValueAsString(e),System.currentTimeMillis());}catch(Exception ex){throw new IllegalStateException("Falha ao registrar aviso de WhatsApp na fila.",ex);}
+
+    private static final long EXPIRATION_MS = 86400000L;
+
+    private final JdbcTemplate db;
+    private final ObjectMapper json;
+    private final WhatsAppTemplateRenderer renderer;
+    private final LocalWhatsAppWebSender localSender;
+    private final MetaCloudWhatsAppSender cloudSender;
+    private final OrdemServicoRepository ordens;
+    private final boolean enabled;
+    private final String provider;
+    private final int maxAttempts;
+    private final ReentrantLock dispatchLock = new ReentrantLock();
+
+    public WhatsAppOutbox(
+            JdbcTemplate db,
+            ObjectMapper json,
+            WhatsAppTemplateRenderer renderer,
+            LocalWhatsAppWebSender localSender,
+            MetaCloudWhatsAppSender cloudSender,
+            OrdemServicoRepository ordens,
+            @Value("${WHATSAPP_ENABLED:false}") boolean enabled,
+            @Value("${WHATSAPP_PROVIDER:local_web}") String provider,
+            @Value("${WHATSAPP_MAX_ATTEMPTS:3}") int maxAttempts
+    ) {
+        this.db = db;
+        this.json = json;
+        this.renderer = renderer;
+        this.localSender = localSender;
+        this.cloudSender = cloudSender;
+        this.ordens = ordens;
+        this.enabled = enabled;
+        this.provider = provider == null ? "local_web" : provider.trim().toLowerCase();
+        this.maxAttempts = Math.max(1, maxAttempts);
     }
-    @Scheduled(fixedDelay=10000,initialDelay=15000)
-    public void forward(){
-        if(!enabled||secret.length()<32)return;
-        try{URI dest=URI.create(url);if(!"http".equals(dest.getScheme())||!"127.0.0.1".equals(dest.getHost()))return;
-        db.update("UPDATE whatsapp_outbox SET status='EXPIRADO' WHERE status='PENDENTE' AND criado<?",System.currentTimeMillis()-86400000);
-        for(Map<String,Object> row:db.queryForList("SELECT id,payload FROM whatsapp_outbox WHERE status='PENDENTE' AND tentativas<5 ORDER BY id LIMIT 5")){
-            HttpURLConnection c=null;try{c=(HttpURLConnection)dest.toURL().openConnection();c.setInstanceFollowRedirects(false);c.setConnectTimeout(2000);c.setReadTimeout(4000);c.setRequestMethod("POST");c.setDoOutput(true);c.setRequestProperty("Content-Type","application/json");c.setRequestProperty("X-Integration-Key",secret);
-            try(java.io.OutputStream out=c.getOutputStream()){out.write(row.get("payload").toString().getBytes(StandardCharsets.UTF_8));}
-            int status=c.getResponseCode();if(status==202)db.update("UPDATE whatsapp_outbox SET status='ENCAMINHADO' WHERE id=?",row.get("id"));else db.update("UPDATE whatsapp_outbox SET tentativas=tentativas+1 WHERE id=?",row.get("id"));
-            }catch(Exception ex){db.update("UPDATE whatsapp_outbox SET tentativas=tentativas+1 WHERE id=?",row.get("id"));}finally{if(c!=null)c.disconnect();}
-        }}catch(Exception ex){System.err.println("Fila WhatsApp indisponivel; verificar configuracao local.");}
+
+    @Override
+    public void run(String... args) {
+        ensureSchema();
+        long now = System.currentTimeMillis();
+        db.update(
+                "UPDATE whatsapp_outbox SET status='INCERTO', "
+                        + "ultimo_erro='Envio interrompido durante reinício do servidor. Confira o WhatsApp antes de reenviar.', "
+                        + "atualizado_em=? WHERE status='PROCESSANDO'",
+                now
+        );
+    }
+
+    public void register(OrdemServico os) {
+        if (!enabled || os == null || os.getCliente() == null || os.getEquipamento() == null) {
+            return;
+        }
+
+        String type = "AGUARDANDO_APROVACAO".equals(os.getStatus())
+                ? "ORCAMENTO"
+                : "PRONTO".equals(os.getStatus()) ? "PRONTO" : null;
+        if (type == null) {
+            return;
+        }
+
+        if ("ORCAMENTO".equals(type) && (
+                os.getValorServico() == null
+                        || isBlank(os.getDiagnostico())
+                        || isBlank(os.getServicoRealizado())
+        )) {
+            return;
+        }
+
+        try {
+            ensureSchema();
+            String rawPhone = safeTrim(os.getCliente().getTelefone());
+            Optional<String> normalizedPhone = WhatsAppPhoneFormatter.normalizeBrazilianPhone(rawPhone);
+            String targetPhone = normalizedPhone.orElse(rawPhone);
+            String equipmentLabel = WhatsAppTemplateRenderer.formatEquipamento(os.getEquipamento());
+
+            Map<String, Object> dedup = new LinkedHashMap<String, Object>();
+            dedup.put("type", type);
+            dedup.put("os", os.getIdOrdemServico());
+            dedup.put("cliente", safeTrim(os.getCliente().getNome()));
+            dedup.put("phone", targetPhone);
+            dedup.put("equipamento", equipmentLabel);
+
+            Map<String, Object> payload = new LinkedHashMap<String, Object>(dedup);
+            if ("ORCAMENTO".equals(type)) {
+                String valor = os.getValorServico().setScale(2, RoundingMode.HALF_UP).toPlainString().replace('.', ',');
+                dedup.put("diagnostico", safeTrim(os.getDiagnostico()));
+                dedup.put("servico", safeTrim(os.getServicoRealizado()));
+                dedup.put("valor", valor);
+                payload.put("diagnostico", safeTrim(os.getDiagnostico()));
+                payload.put("servico", safeTrim(os.getServicoRealizado()));
+                payload.put("valor", valor);
+            } else {
+                payload.put("diagnostico", "");
+                payload.put("servico", "");
+                payload.put("valor", "");
+            }
+
+            String key = Base64.getUrlEncoder().withoutPadding().encodeToString(
+                    MessageDigest.getInstance("SHA-256").digest(json.writeValueAsBytes(dedup))
+            );
+            payload.put("key", key);
+
+            String preview = renderer.render(payload);
+            String initialStatus = normalizedPhone.isPresent() ? "PENDENTE" : "FALHA";
+            String initialError = normalizedPhone.isPresent()
+                    ? null
+                    : "Telefone do cliente inválido para WhatsApp. Atualize o cadastro (DDD + número) e tente novamente.";
+            long now = System.currentTimeMillis();
+
+            db.update(
+                    "INSERT OR IGNORE INTO whatsapp_outbox("
+                            + "event_key, payload, status, tentativas, criado, "
+                            + "id_ordem_servico, tipo_evento, cliente_nome, destinatario, "
+                            + "mensagem_preview, provider, ultimo_erro, atualizado_em"
+                            + ") VALUES(?,?,?,?,?,?,?,?,?,?,?,?,?)",
+                    key,
+                    json.writeValueAsString(payload),
+                    initialStatus,
+                    0,
+                    now,
+                    os.getIdOrdemServico(),
+                    type,
+                    safeTrim(os.getCliente().getNome()),
+                    targetPhone,
+                    preview,
+                    activeSender().providerCode(),
+                    initialError,
+                    now
+            );
+        } catch (Exception ex) {
+            // Nao bloqueia o registro do orcamento ou a conclusao do aparelho.
+            System.err.println("Aviso: nao foi possivel enfileirar notificacao WhatsApp para OS #"
+                    + os.getIdOrdemServico() + ": " + ex.getMessage());
+        }
+    }
+
+    @Scheduled(fixedDelay = 10000, initialDelay = 15000)
+    public void forward() {
+        if (!enabled) {
+            return;
+        }
+        processPending();
+    }
+
+    public int processPending() {
+        if (!enabled) {
+            return 0;
+        }
+
+        if (!dispatchLock.tryLock()) {
+            return 0;
+        }
+
+        int processed = 0;
+        try {
+            ensureSchema();
+            long now = System.currentTimeMillis();
+            db.update(
+                    "UPDATE whatsapp_outbox SET status='FALHA', "
+                            + "ultimo_erro='Tempo limite de 24 horas na fila expirado. Clique em Tentar novamente se desejar reenviar.', "
+                            + "atualizado_em=? "
+                            + "WHERE status='PENDENTE' AND criado<?",
+                    now,
+                    now - EXPIRATION_MS
+            );
+
+            List<Map<String, Object>> pendingRows = db.queryForList(
+                    "SELECT id, event_key, payload, tentativas, force_retry "
+                            + "FROM whatsapp_outbox WHERE status='PENDENTE' AND tentativas<? ORDER BY id LIMIT 10",
+                    maxAttempts
+            );
+
+            WhatsAppSender sender = activeSender();
+            for (Map<String, Object> row : pendingRows) {
+                long id = ((Number) row.get("id")).longValue();
+                long attemptTime = System.currentTimeMillis();
+                int claimed = db.update(
+                        "UPDATE whatsapp_outbox SET status='PROCESSANDO', ultima_tentativa=?, atualizado_em=? "
+                                + "WHERE id=? AND status='PENDENTE'",
+                        attemptTime,
+                        attemptTime,
+                        id
+                );
+                if (claimed == 0) {
+                    continue;
+                }
+
+                processed++;
+                dispatchClaimedRow(id, row, sender);
+            }
+            return processed;
+        } catch (Exception ex) {
+            System.err.println("Fila WhatsApp indisponivel; verificar configuracao local: " + ex.getMessage());
+            return processed;
+        } finally {
+            dispatchLock.unlock();
+        }
+    }
+
+    public Map<String, Object> retentar(Long id) {
+        ensureSchema();
+        List<Map<String, Object>> rows = db.queryForList(
+                "SELECT id, id_ordem_servico, status, payload, destinatario, cliente_nome FROM whatsapp_outbox WHERE id=?",
+                id
+        );
+        if (rows.isEmpty()) {
+            throw new ResourceNotFoundException("Notificação WhatsApp não encontrada.");
+        }
+
+        Map<String, Object> row = rows.get(0);
+        String currentStatus = safeTrim(asString(row.get("status")));
+        if ("ENVIADO".equals(currentStatus)) {
+            throw new BadRequestException("Esta mensagem já foi enviada e não pode ser reenviada para evitar duplicidade.");
+        }
+        if ("PROCESSANDO".equals(currentStatus)) {
+            throw new BadRequestException("Esta mensagem já está em processamento.");
+        }
+
+        String payloadRaw = asString(row.get("payload"));
+        Map<String, Object> payload = parsePayload(payloadRaw);
+        Long osId = row.get("id_ordem_servico") instanceof Number
+                ? ((Number) row.get("id_ordem_servico")).longValue()
+                : null;
+
+        String clienteNome = safeTrim(asString(row.get("cliente_nome")));
+        String destinatario = safeTrim(asString(row.get("destinatario")));
+        if (osId != null) {
+            Optional<OrdemServico> maybeOs = ordens.findById(osId);
+            if (maybeOs.isPresent()) {
+                OrdemServico os = maybeOs.get();
+                if (os.getCliente() != null) {
+                    clienteNome = safeTrim(os.getCliente().getNome());
+                    String rawPhone = safeTrim(os.getCliente().getTelefone());
+                    destinatario = WhatsAppPhoneFormatter.normalizeBrazilianPhone(rawPhone).orElse(rawPhone);
+                    payload.put("cliente", clienteNome);
+                    payload.put("phone", destinatario);
+                }
+            }
+        }
+
+        String preview = payload.isEmpty() ? "" : safeRender(payload);
+        boolean wasUncertainOrBlocked = "INCERTO".equals(currentStatus) || "BLOQUEADO".equals(currentStatus);
+        long now = System.currentTimeMillis();
+
+        try {
+            db.update(
+                    "UPDATE whatsapp_outbox SET status='PENDENTE', tentativas=0, ultimo_erro=NULL, "
+                            + "criado=?, atualizado_em=?, cliente_nome=?, destinatario=?, payload=?, mensagem_preview=?, force_retry=? "
+                            + "WHERE id=?",
+                    now,
+                    now,
+                    clienteNome,
+                    destinatario,
+                    json.writeValueAsString(payload),
+                    preview,
+                    wasUncertainOrBlocked ? 1 : 0,
+                    id
+            );
+        } catch (Exception ex) {
+            throw new IllegalStateException("Não foi possível preparar o reenvio da mensagem.", ex);
+        }
+
+        if (enabled) {
+            processPending();
+        }
+
+        return buscarMensagem(id);
+    }
+
+    public List<Map<String, Object>> listarMensagens(String status, Long ordemServicoId, int limit) {
+        ensureSchema();
+        StringBuilder sql = new StringBuilder(
+                "SELECT id, id_ordem_servico AS idOrdemServico, tipo_evento AS tipoEvento, "
+                        + "cliente_nome AS clienteNome, destinatario, mensagem_preview AS mensagemPreview, "
+                        + "status, tentativas, ultimo_erro AS ultimoErro, provider, "
+                        + "external_message_id AS externalMessageId, criado, "
+                        + "ultima_tentativa AS ultimaTentativa, enviado_em AS enviadoEm, "
+                        + "atualizado_em AS atualizadoEm "
+                        + "FROM whatsapp_outbox WHERE 1=1 "
+        );
+        List<Object> params = new ArrayList<Object>();
+        if (!isBlank(status)) {
+            sql.append("AND status=? ");
+            params.add(status.trim().toUpperCase());
+        }
+        if (ordemServicoId != null) {
+            sql.append("AND id_ordem_servico=? ");
+            params.add(ordemServicoId);
+        }
+        sql.append("ORDER BY id DESC LIMIT ?");
+        params.add(Math.max(1, Math.min(limit, 200)));
+        return db.queryForList(sql.toString(), params.toArray());
+    }
+
+    public List<Map<String, Object>> listarResumoTecnicoPorOs(Long ordemServicoId) {
+        ensureSchema();
+        return db.queryForList(
+                "SELECT id, tipo_evento AS tipoEvento, status, ultimo_erro AS ultimoErro, "
+                        + "enviado_em AS enviadoEm, atualizado_em AS atualizadoEm "
+                        + "FROM whatsapp_outbox WHERE id_ordem_servico=? ORDER BY id DESC LIMIT 10",
+                ordemServicoId
+        );
+    }
+
+    public Map<String, Object> buscarMensagem(Long id) {
+        ensureSchema();
+        List<Map<String, Object>> rows = db.queryForList(
+                "SELECT id, id_ordem_servico AS idOrdemServico, tipo_evento AS tipoEvento, "
+                        + "cliente_nome AS clienteNome, destinatario, mensagem_preview AS mensagemPreview, "
+                        + "status, tentativas, ultimo_erro AS ultimoErro, provider, "
+                        + "external_message_id AS externalMessageId, criado, "
+                        + "ultima_tentativa AS ultimaTentativa, enviado_em AS enviadoEm, "
+                        + "atualizado_em AS atualizadoEm "
+                        + "FROM whatsapp_outbox WHERE id=?",
+                id
+        );
+        if (rows.isEmpty()) {
+            throw new ResourceNotFoundException("Notificação WhatsApp não encontrada.");
+        }
+        return rows.get(0);
+    }
+
+    public Map<String, Object> statusGeral() {
+        ensureSchema();
+        WhatsAppSender sender = activeSender();
+        WhatsAppProviderStatus providerStatus = enabled
+                ? sender.status()
+                : new WhatsAppProviderStatus(
+                        sender.providerCode(), false, false, false, true, false, false, false, false, null,
+                        "Integração WhatsApp desativada (WHATSAPP_ENABLED=false)."
+                );
+
+        Map<String, Long> contagem = new LinkedHashMap<String, Long>();
+        contagem.put("PENDENTE", 0L);
+        contagem.put("PROCESSANDO", 0L);
+        contagem.put("ENVIADO", 0L);
+        contagem.put("FALHA", 0L);
+        contagem.put("INCERTO", 0L);
+        contagem.put("SIMULADO", 0L);
+
+        List<Map<String, Object>> groups = db.queryForList(
+                "SELECT status, COUNT(*) AS total FROM whatsapp_outbox GROUP BY status"
+        );
+        for (Map<String, Object> row : groups) {
+            String key = asString(row.get("status"));
+            long count = row.get("total") instanceof Number ? ((Number) row.get("total")).longValue() : 0L;
+            contagem.put(key, Long.valueOf(count));
+        }
+
+        Map<String, Object> result = new LinkedHashMap<String, Object>();
+        result.put("enabled", Boolean.valueOf(enabled));
+        result.put("provider", sender.providerCode());
+        result.put("maxAttempts", Integer.valueOf(maxAttempts));
+        result.put("providerStatus", providerStatus);
+        result.put("summary", contagem);
+        return result;
+    }
+
+    private void dispatchClaimedRow(long id, Map<String, Object> row, WhatsAppSender sender) {
+        String eventKey = asString(row.get("event_key"));
+        int currentAttempts = row.get("tentativas") instanceof Number ? ((Number) row.get("tentativas")).intValue() : 0;
+        boolean forceRetry = row.get("force_retry") instanceof Number && ((Number) row.get("force_retry")).intValue() == 1;
+        Map<String, Object> payload = parsePayload(asString(row.get("payload")));
+        String type = asString(payload.get("type"));
+        String rawPhone = asString(payload.get("phone"));
+
+        Optional<String> normalizedPhone = WhatsAppPhoneFormatter.normalizeBrazilianPhone(rawPhone);
+        if (!normalizedPhone.isPresent()) {
+            long now = System.currentTimeMillis();
+            db.update(
+                    "UPDATE whatsapp_outbox SET status='FALHA', tentativas=?, provider=?, "
+                            + "ultimo_erro=?, force_retry=0, atualizado_em=? WHERE id=?",
+                    currentAttempts + 1,
+                    sender.providerCode(),
+                    "Telefone do cliente inválido para WhatsApp. Atualize o cadastro (DDD + número) e tente novamente.",
+                    now,
+                    id
+            );
+            return;
+        }
+
+        String rendered = safeRender(payload);
+        WhatsAppDispatchRequest request = new WhatsAppDispatchRequest(
+                id,
+                eventKey,
+                type,
+                normalizedPhone.get(),
+                rendered,
+                payload,
+                forceRetry
+        );
+
+        WhatsAppSendResult result = sender.send(request);
+        long now = System.currentTimeMillis();
+
+        switch (result.getOutcome()) {
+            case SENT:
+                db.update(
+                        "UPDATE whatsapp_outbox SET status='ENVIADO', provider=?, external_message_id=?, "
+                                + "mensagem_preview=?, ultimo_erro=NULL, force_retry=0, enviado_em=?, atualizado_em=? WHERE id=?",
+                        sender.providerCode(),
+                        result.getExternalMessageId(),
+                        rendered,
+                        now,
+                        now,
+                        id
+                );
+                break;
+            case SIMULATED:
+                db.update(
+                        "UPDATE whatsapp_outbox SET status='SIMULADO', provider=?, mensagem_preview=?, "
+                                + "ultimo_erro=NULL, force_retry=0, atualizado_em=? WHERE id=?",
+                        sender.providerCode(),
+                        rendered,
+                        now,
+                        id
+                );
+                break;
+            case PERMANENT_FAILURE:
+                db.update(
+                        "UPDATE whatsapp_outbox SET status='FALHA', tentativas=?, provider=?, "
+                                + "ultimo_erro=?, force_retry=0, atualizado_em=? WHERE id=?",
+                        currentAttempts + 1,
+                        sender.providerCode(),
+                        truncateError(result.getErrorMessage()),
+                        now,
+                        id
+                );
+                break;
+            case UNCERTAIN:
+                db.update(
+                        "UPDATE whatsapp_outbox SET status='INCERTO', tentativas=?, provider=?, "
+                                + "ultimo_erro=?, force_retry=0, atualizado_em=? WHERE id=?",
+                        currentAttempts + 1,
+                        sender.providerCode(),
+                        truncateError(result.getErrorMessage()),
+                        now,
+                        id
+                );
+                break;
+            case RETRYABLE_FAILURE:
+            default:
+                int nextAttempts = currentAttempts + 1;
+                String nextStatus = nextAttempts >= maxAttempts ? "FALHA" : "PENDENTE";
+                db.update(
+                        "UPDATE whatsapp_outbox SET status=?, tentativas=?, provider=?, "
+                                + "ultimo_erro=?, force_retry=0, atualizado_em=? WHERE id=?",
+                        nextStatus,
+                        nextAttempts,
+                        sender.providerCode(),
+                        truncateError(result.getErrorMessage()),
+                        now,
+                        id
+                );
+                break;
+        }
+    }
+
+    private WhatsAppSender activeSender() {
+        if ("cloud_api".equals(provider) || "meta_cloud".equals(provider) || "oficial".equals(provider)) {
+            return cloudSender;
+        }
+        return localSender;
+    }
+
+    private void ensureSchema() {
+        db.execute(
+                "CREATE TABLE IF NOT EXISTS whatsapp_outbox("
+                        + "id INTEGER PRIMARY KEY, "
+                        + "event_key TEXT UNIQUE NOT NULL, "
+                        + "payload TEXT NOT NULL, "
+                        + "status TEXT NOT NULL DEFAULT 'PENDENTE', "
+                        + "tentativas INTEGER NOT NULL DEFAULT 0, "
+                        + "criado INTEGER NOT NULL"
+                        + ")"
+        );
+        addColumnIfMissing("id_ordem_servico", "ALTER TABLE whatsapp_outbox ADD COLUMN id_ordem_servico INTEGER");
+        addColumnIfMissing("tipo_evento", "ALTER TABLE whatsapp_outbox ADD COLUMN tipo_evento TEXT");
+        addColumnIfMissing("cliente_nome", "ALTER TABLE whatsapp_outbox ADD COLUMN cliente_nome TEXT");
+        addColumnIfMissing("destinatario", "ALTER TABLE whatsapp_outbox ADD COLUMN destinatario TEXT");
+        addColumnIfMissing("mensagem_preview", "ALTER TABLE whatsapp_outbox ADD COLUMN mensagem_preview TEXT");
+        addColumnIfMissing("provider", "ALTER TABLE whatsapp_outbox ADD COLUMN provider TEXT");
+        addColumnIfMissing("ultimo_erro", "ALTER TABLE whatsapp_outbox ADD COLUMN ultimo_erro TEXT");
+        addColumnIfMissing("external_message_id", "ALTER TABLE whatsapp_outbox ADD COLUMN external_message_id TEXT");
+        addColumnIfMissing("ultima_tentativa", "ALTER TABLE whatsapp_outbox ADD COLUMN ultima_tentativa INTEGER");
+        addColumnIfMissing("enviado_em", "ALTER TABLE whatsapp_outbox ADD COLUMN enviado_em INTEGER");
+        addColumnIfMissing("atualizado_em", "ALTER TABLE whatsapp_outbox ADD COLUMN atualizado_em INTEGER");
+        addColumnIfMissing("force_retry", "ALTER TABLE whatsapp_outbox ADD COLUMN force_retry INTEGER NOT NULL DEFAULT 0");
+        db.execute("CREATE INDEX IF NOT EXISTS idx_whatsapp_outbox_os ON whatsapp_outbox(id_ordem_servico, id DESC)");
+        db.execute("CREATE INDEX IF NOT EXISTS idx_whatsapp_outbox_status ON whatsapp_outbox(status, id DESC)");
+    }
+
+    private void addColumnIfMissing(String columnName, String alterSql) {
+        List<Map<String, Object>> cols = db.queryForList("PRAGMA table_info(whatsapp_outbox)");
+        for (Map<String, Object> col : cols) {
+            Object name = col.get("name");
+            if (name != null && columnName.equalsIgnoreCase(name.toString())) {
+                return;
+            }
+        }
+        db.execute(alterSql);
+    }
+
+    private Map<String, Object> parsePayload(String raw) {
+        if (isBlank(raw)) {
+            return new LinkedHashMap<String, Object>();
+        }
+        try {
+            return json.readValue(raw, new TypeReference<LinkedHashMap<String, Object>>() {
+            });
+        } catch (Exception ex) {
+            return new LinkedHashMap<String, Object>();
+        }
+    }
+
+    private String safeRender(Map<String, Object> payload) {
+        try {
+            return renderer.render(payload);
+        } catch (Exception ex) {
+            return "";
+        }
+    }
+
+    private static String truncateError(String error) {
+        String text = safeTrim(error);
+        if (text.length() <= 500) {
+            return text.isEmpty() ? null : text;
+        }
+        return text.substring(0, 497) + "...";
+    }
+
+    private static String asString(Object value) {
+        return value == null ? "" : value.toString();
+    }
+
+    private static String safeTrim(String value) {
+        return value == null ? "" : value.trim();
+    }
+
+    private static boolean isBlank(String value) {
+        return value == null || value.trim().isEmpty();
     }
 }

@@ -27,6 +27,7 @@ public class OrdemServicoRequest {
     private BigDecimal valorServico;
     private LocalDate dataSaida;
     private String observacoes;
+    private Boolean notificarCliente;
 
     public Long getIdCliente() {
         return idCliente;
@@ -130,5 +131,13 @@ public class OrdemServicoRequest {
 
     public void setObservacoes(String observacoes) {
         this.observacoes = observacoes;
+    }
+
+    public Boolean getNotificarCliente() {
+        return notificarCliente;
+    }
+
+    public void setNotificarCliente(Boolean notificarCliente) {
+        this.notificarCliente = notificarCliente;
     }
 }

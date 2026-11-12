@@ -1,9 +1,219 @@
-import {test} from 'node:test';
+import { test } from 'node:test';
 import assert from 'node:assert/strict';
-import {normalizePhone,renderMessage,createQueue} from '../src/base.mjs';
-test('telefones brasileiros e rejeicao de numeros invalidos',()=>{assert.equal(normalizePhone('(28) 99999-1234'),'5528999991234');assert.throws(()=>normalizePhone('123'));});
-test('dois modelos configuraveis e sem interpolacao de codigo',()=>{assert.match(renderMessage({type:'ORCAMENTO',os:4,cliente:'Ana',equipamento:'PS5',valor:'180,00',diagnostico:'HDMI',servico:'Troca'},{}),/180,00/);assert.match(renderMessage({type:'PRONTO',os:4,cliente:'Ana',equipamento:'PS5'},{}),/pronto/);assert.throws(()=>renderMessage({type:'OUTRO'},{}));});
-test('fila persistente impede duplicacao e nao reenvia resultado incerto',()=>{const q=createQueue(':memory:');const event={key:'os4-v1',type:'PRONTO',phone:'5528999991234',os:4,cliente:'Ana',equipamento:'PS5'};q.add(event);q.add(event);assert.equal(q.count(),1);const job=q.claim();assert.equal(q.claim(),null);q.finish(job.id,'INCERTO',null);assert.equal(q.claim(),null);q.close();});
-test('simulacao e orcamento sem confirmacao nao sao enviados pela fila',()=>{const q=createQueue(':memory:');const base={phone:'5528999991234',os:10,cliente:'Teste',equipamento:'PS5'};q.add({...base,key:'simulado',type:'PRONTO'},{dryRun:true});q.add({...base,key:'orcamento',type:'ORCAMENTO'});assert.equal(q.claim(),null);assert.deepEqual(q.summary().map(x=>x.status).sort(),['AGUARDANDO_CONFIRMACAO','SIMULADO']);q.close();});
-test('saudacao respeita os limites no horario de Brasilia',()=>{const event={type:'PRONTO'};const template={PRONTO:'{saudacao}'};for(const [instant,expected] of [['2026-11-09T15:00:00Z','Bom dia'],['2026-11-09T15:01:00Z','Boa tarde'],['2026-11-09T21:30:00Z','Boa tarde'],['2026-11-09T21:31:00Z','Boa noite']])assert.equal(renderMessage(event,template,new Date(instant)),expected);});
-test('confirmação libera uma vez e cancelamento impede processamento',()=>{const q=createQueue(':memory:');const event={type:'ORCAMENTO',phone:'5528999991234',os:10,cliente:'Teste',equipamento:'PS5'};q.add({...event,key:'primeiro'});q.add({...event,key:'segundo'});assert.equal(q.preview('primeiro').event.os,10);assert.equal(q.decide('primeiro','confirmar'),true);assert.equal(q.decide('primeiro','confirmar'),false);assert.equal(q.decide('segundo','cancelar'),true);assert.equal(q.decide('segundo','confirmar'),false);assert.equal(q.claim().event.key,'primeiro');assert.equal(q.claim(),null);q.close();});
+import http from 'node:http';
+import {
+    brazilianPhoneCandidates,
+    createQueue,
+    normalizePhone,
+    renderMessage,
+    sameBrazilianPhone
+} from '../src/base.mjs';
+import { createWhatsAppApp } from '../src/server.mjs';
+
+function httpJson(port, method, urlPath, headers = {}, body = null) {
+    return new Promise((resolve, reject) => {
+        const req = http.request({
+            hostname: '127.0.0.1',
+            port,
+            path: urlPath,
+            method,
+            headers: {
+                ...(body ? { 'Content-Type': 'application/json' } : {}),
+                ...headers
+            }
+        }, res => {
+            let raw = '';
+            res.on('data', chunk => { raw += chunk; });
+            res.on('end', () => {
+                resolve({ status: res.statusCode, body: raw ? JSON.parse(raw) : null });
+            });
+        });
+        req.on('error', reject);
+        if (body) req.write(JSON.stringify(body));
+        req.end();
+    });
+}
+
+test('telefones brasileiros e rejeicao de numeros invalidos', () => {
+    assert.equal(normalizePhone('(28) 99999-1234'), '5528999991234');
+    assert.equal(normalizePhone('+55 (28) 99999-1234'), '5528999991234');
+    assert.equal(normalizePhone('028999991234'), '5528999991234');
+    assert.equal(normalizePhone('005528999991234'), '5528999991234');
+    assert.equal(normalizePhone('(28) 3521-1234'), '552835211234');
+    assert.throws(() => normalizePhone('123'));
+    assert.throws(() => normalizePhone('00999991234'));
+});
+
+test('candidatos e comparacao de nono digito brasileiro', () => {
+    assert.deepEqual(brazilianPhoneCandidates('5528999991234'), ['5528999991234', '552899991234']);
+    assert.equal(sameBrazilianPhone('5528999991234', '552899991234'), true);
+    assert.equal(sameBrazilianPhone('5528999991234', '5528999999999'), false);
+});
+
+test('dois modelos configuraveis e sem interpolacao de codigo', () => {
+    const orcamento = renderMessage({
+        type: 'ORCAMENTO',
+        os: 4,
+        cliente: 'Ana',
+        equipamento: 'Sony PlayStation 5',
+        valor: '180,00',
+        diagnostico: 'HDMI',
+        servico: 'Troca do conector HDMI'
+    }, {});
+    assert.match(orcamento, /Ana/);
+    assert.match(orcamento, /OS #4/);
+    assert.match(orcamento, /Sony PlayStation 5/);
+    assert.match(orcamento, /Troca do conector HDMI/);
+    assert.match(orcamento, /180,00/);
+
+    const pronto = renderMessage({
+        type: 'PRONTO',
+        os: 4,
+        cliente: 'Ana',
+        equipamento: 'Sony PlayStation 5'
+    }, {});
+    assert.match(pronto, /Ana/);
+    assert.match(pronto, /OS #4/);
+    assert.match(pronto, /disponível para retirada/i);
+    assert.throws(() => renderMessage({ type: 'OUTRO' }, {}));
+});
+
+test('fila persistente impede duplicacao e nao reenvia resultado incerto automaticamente', () => {
+    const q = createQueue(':memory:');
+    const event = { key: 'os4-v1', type: 'PRONTO', phone: '5528999991234', os: 4, cliente: 'Ana', equipamento: 'PS5' };
+    q.add(event);
+    q.add(event);
+    assert.equal(q.count(), 1);
+    const job = q.claim();
+    assert.equal(q.claim(), null);
+    q.finish(job.id, 'INCERTO', null, 'timeout');
+    assert.equal(q.claim(), null);
+
+    const blocked = q.beginSend(event, { dryRun: false, forceRetry: false });
+    assert.equal(blocked.action, 'BLOCKED_UNCERTAIN');
+
+    const retried = q.beginSend(event, { dryRun: false, forceRetry: true });
+    assert.equal(retried.action, 'PROCEED');
+    q.completeSend('os4-v1', 'ENVIADO', 'msg-123');
+    const duplicate = q.beginSend(event, { dryRun: false, forceRetry: true });
+    assert.equal(duplicate.action, 'ALREADY_SENT');
+    assert.equal(duplicate.messageId, 'msg-123');
+    q.close();
+});
+
+test('simulacao e orcamento com confirmacao opcional funcionam corretamente', () => {
+    const q = createQueue(':memory:');
+    const base = { phone: '5528999991234', os: 10, cliente: 'Teste', equipamento: 'PS5' };
+    q.add({ ...base, key: 'simulado', type: 'PRONTO' }, { dryRun: true });
+    q.add({ ...base, key: 'orcamento-conf', type: 'ORCAMENTO' }, { requireConfirmation: true });
+    q.add({ ...base, key: 'orcamento-auto', type: 'ORCAMENTO' });
+    assert.equal(q.claim().key, 'orcamento-auto');
+    assert.equal(q.claim(), null);
+    assert.deepEqual(q.summary().map(x => x.status).sort(), ['AGUARDANDO_CONFIRMACAO', 'PROCESSANDO', 'SIMULADO']);
+    q.close();
+});
+
+test('saudacao respeita os limites no horario de Brasilia', () => {
+    const event = { type: 'PRONTO' };
+    const template = { PRONTO: '{saudacao}' };
+    for (const [instant, expected] of [
+        ['2026-11-09T15:00:00Z', 'Bom dia'],
+        ['2026-11-09T15:01:00Z', 'Boa tarde'],
+        ['2026-11-09T21:30:00Z', 'Boa tarde'],
+        ['2026-11-09T21:31:00Z', 'Boa noite']
+    ]) {
+        assert.equal(renderMessage(event, template, new Date(instant)), expected);
+    }
+});
+
+test('confirmacao libera uma vez e cancelamento impede processamento', () => {
+    const q = createQueue(':memory:');
+    const event = { type: 'ORCAMENTO', phone: '5528999991234', os: 10, cliente: 'Teste', equipamento: 'PS5' };
+    q.add({ ...event, key: 'primeiro' }, { requireConfirmation: true });
+    q.add({ ...event, key: 'segundo' }, { requireConfirmation: true });
+    assert.equal(q.preview('primeiro').event.os, 10);
+    assert.equal(q.decide('primeiro', 'confirmar'), true);
+    assert.equal(q.decide('primeiro', 'confirmar'), false);
+    assert.equal(q.decide('segundo', 'cancelar'), true);
+    assert.equal(q.decide('segundo', 'confirmar'), false);
+    assert.equal(q.claim().event.key, 'primeiro');
+    assert.equal(q.claim(), null);
+    q.close();
+});
+
+test('servidor HTTP exige chave, suporta dry-run e evita duplicacao no /send', async () => {
+    const secret = 'chave-de-teste-super-segura-com-mais-de-32-chars';
+    const sentMessages = [];
+    const app = createWhatsAppApp({
+        env: {
+            WHATSAPP_SECRET: secret,
+            DRY_RUN: 'false',
+            EXPECTED_SENDER: '5528999990000',
+            TEST_RECIPIENT: '5528999991234',
+            SEND_TO_CUSTOMERS: 'false'
+        },
+        queueFile: ':memory:',
+        clientFactory: async (state) => {
+            state.connected = true;
+            state.accountOK = true;
+            state.senderPhone = '5528999990000';
+            return {
+                async getNumberId(phone) {
+                    return phone.endsWith('99991234') ? { _serialized: '552899991234@c.us' } : null;
+                },
+                async sendMessage(jid, text) {
+                    sentMessages.push({ jid, text });
+                    return { id: { _serialized: `msg-${sentMessages.length}` } };
+                }
+            };
+        }
+    });
+
+    await new Promise(resolve => app.server.listen(0, '127.0.0.1', resolve));
+    const port = app.server.address().port;
+
+    try {
+        await app.initClient();
+
+        const unauth = await httpJson(port, 'GET', '/status');
+        assert.equal(unauth.status, 401);
+
+        const status = await httpJson(port, 'GET', '/status', { 'X-Integration-Key': secret });
+        assert.equal(status.status, 200);
+        assert.equal(status.body.connected, true);
+        assert.equal(status.body.accountOK, true);
+
+        const event = {
+            key: 'os-77-orcamento',
+            type: 'ORCAMENTO',
+            os: 77,
+            cliente: 'Maria',
+            phone: '(28) 99999-1234',
+            equipamento: 'Sony PS5',
+            diagnostico: 'HDMI quebrado',
+            servico: 'Troca HDMI',
+            valor: '250,00'
+        };
+
+        const firstSend = await httpJson(port, 'POST', '/send', { 'X-Integration-Key': secret }, event);
+        assert.equal(firstSend.status, 200);
+        assert.equal(firstSend.body.status, 'ENVIADO');
+        assert.equal(sentMessages.length, 1);
+        assert.equal(sentMessages[0].jid, '552899991234@c.us');
+
+        const secondSend = await httpJson(port, 'POST', '/send', { 'X-Integration-Key': secret }, event);
+        assert.equal(secondSend.status, 200);
+        assert.equal(secondSend.body.deduplicated, true);
+        assert.equal(sentMessages.length, 1);
+
+        const blockedSend = await httpJson(port, 'POST', '/send', { 'X-Integration-Key': secret }, {
+            ...event,
+            key: 'os-78-outro',
+            phone: '(28) 99999-5555'
+        });
+        assert.equal(blockedSend.status, 422);
+        assert.equal(blockedSend.body.status, 'BLOQUEADO');
+    } finally {
+        await app.close();
+    }
+});

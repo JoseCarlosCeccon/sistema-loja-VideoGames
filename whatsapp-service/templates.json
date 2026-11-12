@@ -1,4 +1,4 @@
 {
-  "ORCAMENTO": "{saudacao}, {cliente}! Aqui é da Ação Games.\nOS #{os} — {equipamento}\nDiagnóstico: {diagnostico}\nServiço proposto: {servico}\nValor do orçamento: R$ {valor}\nResponda para falar com o atendimento e confirmar sua decisão.",
-  "PRONTO": "{saudacao}, {cliente}! Seu aparelho {equipamento}, OS #{os}, está pronto. Entre em contato com a Ação Games para combinar a retirada."
+  "ORCAMENTO": "{saudacao}, {cliente}! Aqui é da Ação Games.\nO orçamento da OS #{os} ({equipamento}) foi registrado e está aguardando sua aprovação:\nServiço proposto: {servico}\nValor do orçamento: R$ {valor}\nDiagnóstico: {diagnostico}\nResponda esta mensagem para aprovar ou falar com nosso atendimento.",
+  "PRONTO": "{saudacao}, {cliente}! Seu aparelho {equipamento} (OS #{os}) está pronto e disponível para retirada na Ação Games.\nEntre em contato ou passe na loja para retirar."
 }

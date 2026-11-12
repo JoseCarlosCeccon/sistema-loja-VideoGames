@@ -74,14 +74,31 @@ public class OrdemServicoService {
     public OrdemServico criar(OrdemServicoRequest request) {
         OrdemServico ordemServico = new OrdemServico();
         preencherOrdemServico(ordemServico, request);
-        OrdemServico salva=ordemServicoRepository.create(ordemServico); whatsAppOutbox.register(salva); return salva;
+        OrdemServico salva = ordemServicoRepository.create(ordemServico);
+        registrarNotificacaoWhatsApp(salva, request);
+        return salva;
     }
 
     @Transactional
     public OrdemServico atualizar(Long idOrdemServico, OrdemServicoRequest request) {
         OrdemServico ordemServico = buscar(idOrdemServico);
         preencherOrdemServico(ordemServico, request);
-        OrdemServico salva=ordemServicoRepository.update(ordemServico); whatsAppOutbox.register(salva); return salva;
+        OrdemServico salva = ordemServicoRepository.update(ordemServico);
+        registrarNotificacaoWhatsApp(salva, request);
+        return salva;
+    }
+
+    private void registrarNotificacaoWhatsApp(OrdemServico salva, OrdemServicoRequest request) {
+        if (salva == null) {
+            return;
+        }
+        if ("AGUARDANDO_APROVACAO".equals(salva.getStatus())) {
+            if (request != null && Boolean.TRUE.equals(request.getNotificarCliente())) {
+                whatsAppOutbox.register(salva);
+            }
+            return;
+        }
+        whatsAppOutbox.register(salva);
     }
 
     public void remover(Long idOrdemServico) {

@@ -171,9 +171,78 @@ O perfil **Técnico** possui uma área própria, disponível no navegador do cel
 - consultar os aparelhos entregues, incluindo a data de entrega;
 - pesquisar por OS, cliente, aparelho ou número de série.
 
-Para acessar pelo celular, abra `http://IP-DO-PC:5173`. Substitua `IP-DO-PC` pelo IPv4 do computador da loja, por exemplo `http://192.168.1.10:5173`. O frontend e o backend devem estar em execução no PC.
+Para acessar pelo celular ou por outro computador na mesma rede local da loja, abra `http://IP-DO-PC:5173`. Substitua `IP-DO-PC` pelo IPv4 do computador servidor da loja, por exemplo `http://192.168.1.10:5173`. O frontend e o backend devem estar em execução no computador servidor.
 
-As mensagens de WhatsApp permanecem preparadas no servidor para integração posterior. A entrega ao cliente e a movimentação do caixa continuam sendo registradas pelo atendimento.
+As mensagens de WhatsApp não exigem WhatsApp Web nem o aplicativo WhatsApp instalados no PC ou celular do técnico: todo o enfileiramento e o disparo acontecem centralizados no computador servidor da loja. A entrega ao cliente e a movimentação do caixa continuam restritas ao atendimento.
+
+## Notificações de WhatsApp (Orçamento e Aparelho Pronto)
+
+O sistema gera e registra automaticamente duas notificações em português a partir dos modelos editáveis em `whatsapp-service/templates.json`:
+
+1. **Orçamento (`ORCAMENTO`)**: ao registrar o orçamento (tanto na **Área do Técnico** quanto em **Equipamentos e OS**), há dois botões: **Salvar orçamento** (salva em `AGUARDANDO_APROVACAO` sem enviar WhatsApp) e **Salvar e avisar cliente** (salva o orçamento e dispara a notificação automática via `notificarCliente: true`), incluindo nome do cliente, número da OS, aparelho, serviço proposto e valor.
+2. **Aparelho pronto (`PRONTO`)**: disparado quando a OS é marcada como `PRONTO` — inclui nome do cliente, número da OS e aparelho, avisando que está disponível para retirada.
+
+### Segurança, deduplicação e falhas
+
+- **Telefone validado e normalizado**: converte telefones brasileiros para `55 + DDD + número` (com fallback automático para o 9º dígito no WhatsApp Web). Telefones inválidos não bloqueiam o técnico nem o atendimento e ficam registrados como `FALHA` para correção e reenvio.
+- **Deduplicação**: cada evento gera uma chave única por OS, tipo e conteúdo relevante (`PRONTO` não duplica se observações ou diagnóstico forem editados após conclusão; `ORCAMENTO` gera nova mensagem apenas se o orçamento mudar).
+- **Não bloqueante e persistente**: se o serviço de WhatsApp estiver offline, a OS é salva normalmente e a fila (`whatsapp_outbox` no SQLite) registra `PENDENTE`, `ENVIADO`, `FALHA`, `INCERTO` ou `SIMULADO`.
+- **Reenvio manual controlado**: na tela **Equipamentos e OS**, o botão **WhatsApp** (e os **Detalhes da OS**) permite filtrar falhas, conferir o erro e clicar em **Tentar novamente**. Mensagens com status `ENVIADO` são bloqueadas para impedir duplicidade. O técnico visualiza apenas o status resumido da notificação na OS, sem acesso ao painel administrativo nem à entrega/pagamento.
+
+### Arquitetura na rede local (PC principal x PC do técnico)
+
+- O técnico acessando pelo navegador em outro PC ou celular da rede **não precisa abrir WhatsApp Web nem instalar o app do WhatsApp** na máquina dele.
+- **No servidor local**:
+  - Ter o WhatsApp Web aberto manualmente no navegador serve apenas para os atendentes conversarem com os clientes.
+  - O módulo local `whatsapp-service` usa uma sessão própria automatizada (Chrome/Edge local via `whatsapp-web.js`, salva em `whatsapp-service/data/session`) ou a **API Oficial (Meta Cloud API)**.
+
+### Riscos e limitações da integração não oficial (WhatsApp Web local)
+
+- `whatsapp-web.js` depende de automação do navegador sobre o WhatsApp Web e **não é uma API oficial da Meta**: atualizações do WhatsApp Web podem quebrar o seletor/login temporariamente, sessões podem desconectar exigindo novo QR Code e envios em massa ou fora de padrão podem sofrer bloqueio/suspensão da conta pelo WhatsApp.
+- Por padrão de segurança (`WHATSAPP_ENABLED=false` e `DRY_RUN=true`), nenhuma mensagem real é enviada até a ativação e validação explícitas no servidor.
+
+### Como configurar e iniciar no modo local (`local_web`)
+
+1. Instale as dependências em `whatsapp-service`:
+   ```powershell
+   cd whatsapp-service
+   npm install
+   ```
+2. Copie `.env.example` para `.env` (caso ainda não exista) e preencha no arquivo `whatsapp-service/.env` (nunca versione este arquivo):
+   - `WHATSAPP_SECRET`: chave compartilhada com pelo menos 32 caracteres.
+   - `WHATSAPP_PROVIDER=local_web`
+   - `EXPECTED_SENDER`: número do WhatsApp Business da loja (`55` + DDD + número).
+   - `TEST_RECIPIENT`: número de teste autorizado (`55` + DDD + número).
+   - Teste controlado: `WHATSAPP_ENABLED=true`, `DRY_RUN=false`, `SEND_TO_CUSTOMERS=false` (envia apenas para `TEST_RECIPIENT`).
+   - Produção na loja: após comprovar os testes reais com `TEST_RECIPIENT`, altere `SEND_TO_CUSTOMERS=true`.
+3. Inicie o serviço local e leia o QR Code no WhatsApp Business do celular (*Aparelhos conectados*):
+   ```powershell
+   .\scripts\start-whatsapp.ps1
+   ```
+4. Reinicie o backend (`.\scripts\start-backend.ps1` ou `Iniciar Acao Games.ps1`, que lê automaticamente `whatsapp-service/.env` e inicia o serviço quando `WHATSAPP_ENABLED=true`).
+
+### Como ativar a integração oficial (WhatsApp Cloud API — Meta)
+
+A estrutura oficial já está pronta em `MetaCloudWhatsAppSender`. Quando optar pelo canal oficial estável e sem dependência de sessão Web/QR Code:
+
+1. No portal **Meta for Developers / WhatsApp Business Platform**, configure a conta comercial e obtenha:
+   - **Token de acesso permanente** (`WHATSAPP_CLOUD_ACCESS_TOKEN`)
+   - **ID do número de telefone** (`WHATSAPP_CLOUD_PHONE_NUMBER_ID`)
+2. Cadastre e aguarde aprovação de dois templates utilitários em `pt_BR`:
+   - `acao_games_orcamento` com 5 variáveis no corpo (`{{1}}` cliente, `{{2}}` número da OS, `{{3}}` aparelho, `{{4}}` serviço proposto, `{{5}}` valor)
+   - `acao_games_aparelho_pronto` com 3 variáveis no corpo (`{{1}}` cliente, `{{2}}` número da OS, `{{3}}` aparelho)
+3. Em `whatsapp-service/.env`, configure e reinicie o backend (`start-whatsapp.ps1` não precisa ficar aberto nesse modo):
+   ```env
+   WHATSAPP_ENABLED=true
+   WHATSAPP_PROVIDER=cloud_api
+   WHATSAPP_CLOUD_ACCESS_TOKEN=seu_token_meta
+   WHATSAPP_CLOUD_PHONE_NUMBER_ID=seu_phone_number_id
+   WHATSAPP_CLOUD_TEMPLATE_ORCAMENTO=acao_games_orcamento
+   WHATSAPP_CLOUD_TEMPLATE_PRONTO=acao_games_aparelho_pronto
+   WHATSAPP_CLOUD_TEMPLATE_LANG=pt_BR
+   ```
+
+Consulte também `whatsapp-service/README.md` para detalhes operacionais das filas e endpoints internos.
 
 ## Regras de cadastro de clientes
 
@@ -188,11 +257,18 @@ cd backend
 .\mvnw.cmd test
 ```
 
-Frontend:
+Frontend (execute `npm test` e `npm run build` em `frontend`):
 
 ```powershell
 cd frontend
 npm run build
+```
+
+Serviço local de WhatsApp:
+
+```powershell
+cd whatsapp-service
+npm test
 ```
 
 ## Modulos removidos da API publica

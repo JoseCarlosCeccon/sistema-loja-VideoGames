@@ -5,6 +5,8 @@ import EntityCell from "../components/EntityCell";
 import RowActions from "../components/RowActions";
 import ServiceOrderStatusBadge from "../components/ServiceOrderStatusBadge";
 import SortableHeader from "../components/SortableHeader";
+import WhatsAppModal from "../components/WhatsAppModal";
+import WhatsAppOrderStatus from "../components/WhatsAppOrderStatus";
 import { equipmentTypeIcon } from "../utils/entityIcons";
 import {
   canEditServiceOrder,
@@ -191,8 +193,11 @@ export default function EquipamentosPage({
   const [orderForm, setOrderForm] = useState(createEmptyOrderForm);
   const [equipmentForm, setEquipmentForm] = useState(createEmptyEquipmentForm);
   const [savingOrder, setSavingOrder] = useState(false);
+  const [savingOrderAction, setSavingOrderAction] = useState("save");
   const [savingEquipment, setSavingEquipment] = useState(false);
   const [orderSort, setOrderSort] = useState({ sortBy: "entrada", sortOrder: "desc" });
+  const [whatsappOpen, setWhatsappOpen] = useState(false);
+  const [whatsappAlertCount, setWhatsappAlertCount] = useState(0);
 
   const filteredOrders = sortRows(
     filterOrders(ordens, search),
@@ -238,6 +243,7 @@ export default function EquipamentosPage({
       onEquipamentosChange(Array.isArray(equipamentosData) ? equipamentosData : []);
       onOrdensChange(Array.isArray(ordensData) ? ordensData : []);
       setStatuses(Array.isArray(statusesData) && statusesData.length ? statusesData : fallbackStatuses);
+      refreshWhatsAppSummary();
     } catch (error) {
       notify({
         type: "error",
@@ -320,7 +326,7 @@ export default function EquipamentosPage({
     }));
   }
 
-  async function handleOrderSubmit(event) {
+  async function handleOrderSubmit(event, notifyClient = false) {
     event.preventDefault();
     const formElement = event.currentTarget?.form || event.currentTarget;
     if (formElement?.reportValidity && !formElement.reportValidity()) {
@@ -331,18 +337,22 @@ export default function EquipamentosPage({
     if (orderModalMode === "create") {
       payload.status = "RECEBIDO";
       payload.dataSaida = null;
+      payload.notificarCliente = false;
     } else if (orderModalMode === "budget") {
       payload.status = "AGUARDANDO_APROVACAO";
       payload.dataSaida = selectedOrder?.dataSaida || null;
+      payload.notificarCliente = Boolean(notifyClient);
     } else if (orderModalMode === "authorization") {
       payload.status = "APROVADO";
       payload.dataSaida = selectedOrder?.dataSaida || null;
+      payload.notificarCliente = false;
     } else {
       if (payload.status === "ENTREGUE") {
         notify({ type: "error", message: "Use Registrar Saida para entregar o aparelho e movimentar o caixa." });
         return;
       }
       payload.dataSaida = selectedOrder?.dataSaida || null;
+      payload.notificarCliente = false;
     }
 
     if (!payload.idCliente || !payload.idEquipamento || !payload.problemaRelatado) {
@@ -351,6 +361,7 @@ export default function EquipamentosPage({
     }
 
     setSavingOrder(true);
+    setSavingOrderAction(notifyClient ? "notify" : "save");
     notify(null);
 
     try {
@@ -361,7 +372,7 @@ export default function EquipamentosPage({
 
       notify({
         type: "success",
-        message: orderSuccessMessage(orderModalMode, ordemSalva, selectedOrder)
+        message: orderSuccessMessage(orderModalMode, ordemSalva, selectedOrder, Boolean(notifyClient))
       });
       setOrderModalOpen(false);
       setOrderForm(createEmptyOrderForm());
@@ -374,6 +385,7 @@ export default function EquipamentosPage({
       });
     } finally {
       setSavingOrder(false);
+      setSavingOrderAction("save");
     }
   }
 
@@ -408,6 +420,21 @@ export default function EquipamentosPage({
 
     setOrderDetailsOpen(false);
     onOpenSaida(ordem);
+  }
+
+  async function refreshWhatsAppSummary() {
+    try {
+      const status = await api.get("/whatsapp/status");
+      const summary = status?.summary || {};
+      setWhatsappAlertCount(Number(summary.FALHA || 0) + Number(summary.INCERTO || 0));
+    } catch {
+      setWhatsappAlertCount(0);
+    }
+  }
+
+  function openWhatsAppModal() {
+    setWhatsappOpen(true);
+    notify(null);
   }
 
   function openEquipmentManager() {
@@ -555,6 +582,9 @@ export default function EquipamentosPage({
           <p>Visualize, cadastre, edite e exclua ordens de servico da Acao Games.</p>
         </div>
         <div className="management-actions">
+          <button type="button" className="ghost-button" onClick={openWhatsAppModal}>
+            {whatsappAlertCount > 0 ? `WhatsApp (${whatsappAlertCount})` : "WhatsApp"}
+          </button>
           <button type="button" className="ghost-button" onClick={openEquipmentManager}>
             Editar Equipamentos
           </button>
@@ -667,6 +697,7 @@ export default function EquipamentosPage({
           mode={orderModalMode}
           selectedOrder={selectedOrder}
           saving={savingOrder}
+          savingAction={savingOrderAction}
           onClose={closeOrderModal}
           onSubmit={handleOrderSubmit}
           onChange={updateOrderField}
@@ -709,6 +740,14 @@ export default function EquipamentosPage({
           onChange={updateEquipmentField}
         />
       ) : null}
+
+      <WhatsAppModal
+        open={whatsappOpen}
+        onClose={() => {
+          setWhatsappOpen(false);
+          refreshWhatsAppSummary();
+        }}
+      />
     </section>
   );
 }
@@ -724,7 +763,7 @@ function Panel({ title, children }) {
   );
 }
 
-function OrderModal({ clientes, equipamentos, statuses, form, mode, selectedOrder, saving, onClose, onSubmit, onChange }) {
+function OrderModal({ clientes, equipamentos, statuses, form, mode, selectedOrder, saving, savingAction = "save", onClose, onSubmit, onChange }) {
   const isCreate = mode === "create";
   const isBudget = mode === "budget";
   const isAuthorization = mode === "authorization";
@@ -756,7 +795,7 @@ function OrderModal({ clientes, equipamentos, statuses, form, mode, selectedOrde
           </div>
         </header>
 
-        <form className="entry-form" onSubmit={onSubmit}>
+        <form className="entry-form" onSubmit={(event) => onSubmit(event, false)}>
           <div className="entry-form__grid">
             <fieldset className="form-card">
               <legend>Cliente e equipamento</legend>
@@ -838,7 +877,7 @@ function OrderModal({ clientes, equipamentos, statuses, form, mode, selectedOrde
                 {!isCreate ? (
                   <label className="field">
                     <span>{valueLabel}</span>
-                    <input type="number" min="0" step="0.01" value={form.valorServico} onChange={(event) => onChange("valorServico", event.target.value)} />
+                    <input type="number" min="0" step="0.01" required={isBudget} value={form.valorServico} onChange={(event) => onChange("valorServico", event.target.value)} />
                   </label>
                 ) : null}
                 {!isCreate ? (
@@ -859,11 +898,11 @@ function OrderModal({ clientes, equipamentos, statuses, form, mode, selectedOrde
                 </label>
                 <label className="field">
                   <span>Diagnostico</span>
-                  <textarea rows="3" value={form.diagnostico} onChange={(event) => onChange("diagnostico", event.target.value)} />
+                  <textarea rows="3" required={isBudget} value={form.diagnostico} onChange={(event) => onChange("diagnostico", event.target.value)} />
                 </label>
                 <label className="field">
                   <span>{serviceLabel}</span>
-                  <textarea rows="3" value={form.servicoRealizado} onChange={(event) => onChange("servicoRealizado", event.target.value)} />
+                  <textarea rows="3" required={isBudget} value={form.servicoRealizado} onChange={(event) => onChange("servicoRealizado", event.target.value)} />
                 </label>
                 <label className="field field--wide">
                   <span>Observacoes</span>
@@ -877,9 +916,25 @@ function OrderModal({ clientes, equipamentos, statuses, form, mode, selectedOrde
             <button type="button" className="ghost-button" onClick={onClose} disabled={saving}>
               Cancelar
             </button>
-            <button type="submit" className="primary-button" disabled={saving}>
-              {saving ? "Salvando..." : submitLabel}
-            </button>
+            {isBudget ? (
+              <>
+                <button type="submit" className="secondary-button" disabled={saving}>
+                  {saving && savingAction === "save" ? "Salvando..." : "Salvar orcamento"}
+                </button>
+                <button
+                  type="button"
+                  className="primary-button"
+                  disabled={saving}
+                  onClick={(event) => onSubmit(event, true)}
+                >
+                  {saving && savingAction === "notify" ? "Salvando e avisando..." : "Salvar e avisar cliente"}
+                </button>
+              </>
+            ) : (
+              <button type="submit" className="primary-button" disabled={saving}>
+                {saving ? "Salvando..." : submitLabel}
+              </button>
+            )}
           </footer>
         </form>
       </section>
@@ -927,6 +982,8 @@ function OrderDetailsModal({ ordem, onClose, onEdit, onBudget, onAuthorize, onSe
             <DetailItem label="Servico realizado" value={ordem.servicoRealizado} wide />
             <DetailItem label="Observacoes" value={ordem.observacoes} wide />
           </div>
+
+          <WhatsAppOrderStatus orderId={ordem.idOrdemServico} />
 
           <footer className="entry-modal__footer">
             <button type="button" className="ghost-button" onClick={onClose}>
@@ -1247,12 +1304,14 @@ function orderSubmitLabel(mode, isEditing) {
   return isEditing ? "Salvar alteracoes" : "Registrar entrada";
 }
 
-function orderSuccessMessage(mode, ordemSalva, selectedOrder) {
+function orderSuccessMessage(mode, ordemSalva, selectedOrder, notifyClient = false) {
   const idOrdemServico = ordemSalva?.idOrdemServico || selectedOrder?.idOrdemServico;
   const number = formatNumber(idOrdemServico);
 
   if (mode === "budget") {
-    return `Orcamento registrado na OS #${number}. O caixa nao foi alterado.`;
+    return notifyClient
+      ? `Orcamento salvo na OS #${number} e envio automatico pelo WhatsApp agendado.`
+      : `Orcamento salvo na OS #${number} sem aviso no WhatsApp.`;
   }
 
   if (mode === "authorization") {
