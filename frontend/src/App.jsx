@@ -3,6 +3,7 @@ import { api, AUTH_REJECTED_EVENT, AUTH_STORAGE_KEY } from "./services/api";
 import LoginPage from "./pages/Login";
 import ServiceOrderStatusBadge from "./components/ServiceOrderStatusBadge";
 import UserMenu from "./components/UserMenu";
+import ChecklistEntrada from "./components/ChecklistEntrada";
 import { formatCpf, formatPhone } from "./utils/masks";
 import { canRegisterServiceOrderExit } from "./utils/serviceOrderStatus";
 import { isStandaloneSection, resolveMenuSection } from "./utils/navigation";
@@ -622,7 +623,8 @@ function App() {
         dataEntrada: entradaForm.dataEntrada,
         problemaRelatado: entradaForm.problemaRelatado,
         status: "RECEBIDO",
-        observacoes: buildEntradaObservacoes(entradaForm)
+        observacoes: optionalText(entradaForm.observacoes),
+        checklistEntrada: optionalText(entradaForm.checklistEntrada)
       });
 
       setCreatedOrder(ordem);
@@ -1296,20 +1298,17 @@ function EntradaModal({
                   <span>Problema relatado</span>
                   <textarea required rows="3" value={form.problemaRelatado} onChange={(event) => onChange("problemaRelatado", event.target.value)} />
                 </label>
-                <label className="field">
-                  <span>Acessorios recebidos</span>
-                  <input placeholder="Controle, cabo HDMI, fonte..." value={form.acessorios} onChange={(event) => onChange("acessorios", event.target.value)} />
-                </label>
-                <label className="field">
-                  <span>Estado fisico</span>
-                  <input placeholder="Riscos, marcas, lacres..." value={form.estadoFisico} onChange={(event) => onChange("estadoFisico", event.target.value)} />
-                </label>
                 <label className="field field--wide">
                   <span>Observacoes internas</span>
                   <textarea rows="3" value={form.observacoes} onChange={(event) => onChange("observacoes", event.target.value)} />
                 </label>
               </div>
             </fieldset>
+
+            <ChecklistEntrada
+              value={form.checklistEntrada}
+              onChange={(val) => onChange("checklistEntrada", val)}
+            />
           </div>
 
           {createdOrder ? (
@@ -1978,7 +1977,8 @@ function createEmptyEntradaForm() {
     problemaRelatado: "",
     acessorios: "",
     estadoFisico: "",
-    observacoes: ""
+    observacoes: "",
+    checklistEntrada: ""
   };
 }
 
