@@ -56,21 +56,28 @@ export function renderMessage(e, t, agora = new Date()) {
                 : 'Boa noite';
 
     const defaults = {
-        ORCAMENTO: '{saudacao}, {cliente}! Aqui é da Ação Games🎮👾.\nO orçamento da OS #{os} ({equipamento}) está pronto:\n\nServiço proposto: {servico}\n\nValor do orçamento:\nR$ {valor_prazo} à prazo em até {parcelas}x\nR$ {valor_vista} à vista\n\nDiagnóstico: {diagnostico}\nAguardamos seu retorno!',
+        ORCAMENTO: '{saudacao}, {cliente}! Aqui é da Ação Games🎮👾.\nO orçamento da OS #{os} ({equipamento}) está pronto:\n\nServiço proposto: {servico}\n\nValor do orçamento:\nR$ {valor_prazo} à prazo em até {parcelas}x\nR$ {valor_vista} à vista\n\n{bloco_observacoes}Diagnóstico: {diagnostico}\nAguardamos seu retorno e estamos a disposição para qualquer dúvida🤜🤛!',
         PRONTO: '{saudacao}, {cliente}! Seu aparelho {equipamento} (OS #{os})!\n está pronto.🎮👾'
     };
 
     if (!defaults[e.type]) throw Error('Tipo de aviso invalido');
 
+    const obsRaw = String(e.observacoes ?? e.Observações ?? e.observacao ?? '').trim();
+    const blocoObservacoes = obsRaw ? `Observações: ${obsRaw}\n\n` : '';
+
     const mapped = {
         ...e,
         valor_vista: e.valor_vista ?? e.valor ?? '',
         valor_prazo: e.valor_prazo ?? e.valor ?? '',
-        parcelas: e.parcelas ?? '5'
+        parcelas: e.parcelas ?? '5',
+        bloco_observacoes: blocoObservacoes,
+        observacoes: obsRaw,
+        Observações: obsRaw,
+        observacao: obsRaw
     };
 
     return (t?.[e.type] || defaults[e.type]).replace(
-        /\{(saudacao|cliente|os|equipamento|diagnostico|servico|valor|valor_vista|valor_prazo|parcelas)\}/g,
+        /\{(saudacao|cliente|os|equipamento|diagnostico|servico|valor|valor_vista|valor_prazo|parcelas|bloco_observacoes|observacoes|Observações|observacao)\}/g,
         (_, key) => key === 'saudacao'
             ? saudacao
             : String(mapped[key] ?? '')

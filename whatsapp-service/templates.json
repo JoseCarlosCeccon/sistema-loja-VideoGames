@@ -1,4 +1,4 @@
 {
-  "ORCAMENTO": "{saudacao}, {cliente}! Aqui é da Ação Games🎮👾.\nO orçamento da OS #{os} ({equipamento}) está pronto:\n\nServiço proposto: {servico}\n\nValor do orçamento:\nR$ {valor_prazo} à prazo em até {parcelas}x\nR$ {valor_vista} à vista\n\nDiagnóstico: {diagnostico}\nAguardamos seu retorno!",
+  "ORCAMENTO": "{saudacao}, {cliente}! Aqui é da Ação Games🎮👾.\nO orçamento da OS #{os} ({equipamento}) está pronto:\n\nServiço proposto: {servico}\n\nValor do orçamento:\nR$ {valor_prazo} à prazo em até {parcelas}x\nR$ {valor_vista} à vista\n\n{bloco_observacoes}Diagnóstico: {diagnostico}\nAguardamos seu retorno e estamos a disposição para qualquer dúvida🤜🤛!",
   "PRONTO": "{saudacao}, {cliente}! Seu aparelho {equipamento} (OS #{os})!\n está pronto.🎮👾"
 }

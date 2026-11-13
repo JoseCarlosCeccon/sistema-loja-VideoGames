@@ -55,8 +55,14 @@ public class TecnicoService {
             + "status='AGUARDANDO_APROVACAO',data_atualizacao=CURRENT_TIMESTAMP WHERE id_ordem_servico=?",
             r.getDiagnostico().trim(),r.getServicoRealizado().trim(),r.getValorServico(),r.getValorServicoPrazo(),r.getParcelasPrazo() == null ? 5 : r.getParcelasPrazo(),r.getObservacoes(),id);
         boolean notificarCliente=Boolean.TRUE.equals(r.getNotificarCliente());
-        if(notificarCliente) whatsAppOutbox.register(ordem(id));
+        Map<String,Object> whatsappEnvio = null;
+        if(notificarCliente) {
+            whatsappEnvio = whatsAppOutbox.register(ordem(id));
+        }
         Map<String,Object> result=buscar(id);
+        if(whatsappEnvio != null) {
+            result.put("whatsappEnvio", whatsappEnvio);
+        }
         Map<String,Object> dados=new LinkedHashMap<>(result);
         dados.put("notificarCliente",Boolean.valueOf(notificarCliente));
         evento(id,tecnico,"ORCAMENTO_REGISTRADO",dados);
@@ -82,7 +88,13 @@ public class TecnicoService {
         if(!Arrays.asList("RECEBIDO","EM_ANALISE","AGUARDANDO_APROVACAO","APROVADO","NAO_AUTORIZADO","EM_MANUTENCAO").contains(os.getStatus()))
             throw new BadRequestException("O status atual nao permite marcar o aparelho como pronto.");
         db.update("UPDATE ordem_servico SET status='PRONTO',data_atualizacao=CURRENT_TIMESTAMP WHERE id_ordem_servico=?",id);
-        whatsAppOutbox.register(ordem(id)); Map<String,Object> result=buscar(id);evento(id,tecnico,"APARELHO_PRONTO",result);return result;
+        Map<String,Object> whatsappEnvio = whatsAppOutbox.register(ordem(id));
+        Map<String,Object> result=buscar(id);
+        if(whatsappEnvio != null) {
+            result.put("whatsappEnvio", whatsappEnvio);
+        }
+        evento(id,tecnico,"APARELHO_PRONTO",result);
+        return result;
     }
     private OrdemServico ordem(Long id){return ordens.findById(id).orElseThrow(()->new ResourceNotFoundException("Ordem de servico nao encontrada."));}
     private void conferirVersao(OrdemServico os,String versao){

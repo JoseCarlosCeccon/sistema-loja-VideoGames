@@ -161,6 +161,19 @@ CREATE TABLE IF NOT EXISTS venda (
     CONSTRAINT chk_venda_garantia CHECK (garantia_dias IN (0, 30, 90, 365))
 );
 
+CREATE TABLE IF NOT EXISTS encomenda (
+    id_encomenda INTEGER PRIMARY KEY AUTOINCREMENT,
+    cliente_nome VARCHAR(120) NOT NULL,
+    telefone VARCHAR(20) NOT NULL,
+    descricao_pedido TEXT NOT NULL,
+    valor_sinal DECIMAL(10,2),
+    cor_postit VARCHAR(20) DEFAULT 'amarelo',
+    status VARCHAR(20) NOT NULL DEFAULT 'PENDENTE',
+    data_cadastro TIMESTAMP NOT NULL DEFAULT (STRFTIME('%Y-%m-%d %H:%M:%S', 'NOW', 'LOCALTIME')),
+    data_conclusao TIMESTAMP,
+    observacoes TEXT
+);
+
 CREATE TABLE IF NOT EXISTS item_venda (
     id_item_venda INTEGER PRIMARY KEY AUTOINCREMENT,
     id_venda INTEGER NOT NULL,

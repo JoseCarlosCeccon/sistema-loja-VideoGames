@@ -1,0 +1,233 @@
+.postits-container {
+  display: flex;
+  flex-direction: column;
+  gap: 20px;
+}
+
+.postits-header {
+  display: flex;
+  flex-wrap: wrap;
+  justify-content: space-between;
+  align-items: center;
+  gap: 16px;
+  background: var(--surface);
+  border: 1px solid var(--border);
+  padding: 16px 20px;
+  border-radius: var(--radius);
+}
+
+.postits-header h1 {
+  margin: 0;
+  font-size: 1.4rem;
+  display: flex;
+  align-items: center;
+  gap: 10px;
+}
+
+.postits-filters {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 10px;
+  align-items: center;
+}
+
+.postits-tabs {
+  display: flex;
+  background: var(--surface-subtle, rgba(255, 255, 255, 0.05));
+  border-radius: 8px;
+  padding: 4px;
+  border: 1px solid var(--border);
+}
+
+.postits-tab-btn {
+  background: transparent;
+  border: none;
+  color: var(--text-muted);
+  padding: 6px 14px;
+  font-size: 0.9rem;
+  font-weight: 500;
+  cursor: pointer;
+  border-radius: 6px;
+  transition: all 0.2s ease;
+}
+
+.postits-tab-btn.active {
+  background: var(--primary, #1e9df1);
+  color: #fff;
+  font-weight: 600;
+}
+
+.postits-grid {
+  display: grid;
+  grid-template-columns: repeat(auto-fill, minmax(290px, 1fr));
+  gap: 20px;
+}
+
+.postit-card {
+  position: relative;
+  border-radius: 12px;
+  padding: 20px;
+  display: flex;
+  flex-direction: column;
+  justify-content: space-between;
+  min-height: 230px;
+  box-shadow: 0 10px 20px rgba(0, 0, 0, 0.15), 0 3px 6px rgba(0, 0, 0, 0.1);
+  transition: transform 0.2s ease, box-shadow 0.2s ease;
+  color: #1a1a1a;
+  border-top: 5px solid rgba(0, 0, 0, 0.2);
+}
+
+.postit-card:hover {
+  transform: translateY(-4px) rotate(-0.5deg);
+  box-shadow: 0 14px 26px rgba(0, 0, 0, 0.22);
+}
+
+/* Cores dos Post-its */
+.postit-card.amarelo {
+  background: linear-gradient(135deg, #fff59d 0%, #fff176 100%);
+}
+
+.postit-card.azul {
+  background: linear-gradient(135deg, #b3e5fc 0%, #81d4fa 100%);
+}
+
+.postit-card.verde {
+  background: linear-gradient(135deg, #c8e6c9 0%, #a5d6a7 100%);
+}
+
+.postit-card.rosa {
+  background: linear-gradient(135deg, #f8bbd0 0%, #f48fb1 100%);
+}
+
+.postit-card.laranja {
+  background: linear-gradient(135deg, #ffe0b2 0%, #ffcc80 100%);
+}
+
+.postit-pin {
+  position: absolute;
+  top: 10px;
+  right: 14px;
+  font-size: 18px;
+  opacity: 0.6;
+}
+
+.postit-header {
+  margin-bottom: 12px;
+}
+
+.postit-title {
+  font-size: 1.15rem;
+  font-weight: 700;
+  margin: 0 0 4px 0;
+  color: #111;
+  word-break: break-word;
+}
+
+.postit-phone {
+  font-size: 0.9rem;
+  color: #333;
+  display: flex;
+  align-items: center;
+  gap: 6px;
+  font-weight: 600;
+}
+
+.postit-body {
+  flex: 1;
+  margin: 10px 0;
+  background: rgba(255, 255, 255, 0.4);
+  padding: 10px 12px;
+  border-radius: 8px;
+  font-size: 0.95rem;
+  line-height: 1.4;
+  white-space: pre-wrap;
+  word-break: break-word;
+  color: #1c1c1c;
+  border: 1px dashed rgba(0, 0, 0, 0.15);
+}
+
+.postit-sinal {
+  font-size: 0.85rem;
+  font-weight: 600;
+  color: #155724;
+  background: #d4edda;
+  padding: 2px 8px;
+  border-radius: 4px;
+  display: inline-block;
+  margin-top: 6px;
+}
+
+.postit-date {
+  font-size: 0.8rem;
+  color: #555;
+  margin-top: 6px;
+}
+
+.postit-actions {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 8px;
+  margin-top: 14px;
+  padding-top: 12px;
+  border-top: 1px solid rgba(0, 0, 0, 0.1);
+  justify-content: flex-end;
+}
+
+.postit-btn {
+  border: none;
+  padding: 6px 12px;
+  font-size: 0.85rem;
+  font-weight: 600;
+  border-radius: 6px;
+  cursor: pointer;
+  display: flex;
+  align-items: center;
+  gap: 6px;
+  transition: all 0.15s ease;
+}
+
+.postit-btn-whatsapp {
+  background: #25d366;
+  color: #fff;
+}
+
+.postit-btn-whatsapp:hover {
+  background: #1ebc59;
+}
+
+.postit-btn-done {
+  background: #2e7d32;
+  color: #fff;
+}
+
+.postit-btn-done:hover {
+  background: #1b5e20;
+}
+
+.postit-btn-reopen {
+  background: #f57c00;
+  color: #fff;
+}
+
+.postit-btn-reopen:hover {
+  background: #e65100;
+}
+
+.postit-btn-delete {
+  background: rgba(0, 0, 0, 0.08);
+  color: #c62828;
+}
+
+.postit-btn-delete:hover {
+  background: #c62828;
+  color: #fff;
+}
+
+.postit-empty {
+  text-align: center;
+  padding: 60px 20px;
+  background: var(--surface);
+  border: 2px dashed var(--border);
+  border-radius: var(--radius);
+  color: var(--text-muted);
+}

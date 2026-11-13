@@ -49,14 +49,34 @@ export default function TecnicoPage({user,onLogout,themeMode,onToggleTheme}){
  async function save(event,notificarCliente=false){if(event?.preventDefault)event.preventDefault();const formEl=event?.currentTarget?.form||event?.currentTarget;if(formEl?.reportValidity&&!formEl.reportValidity())return;if(saving||conflict)return;setSaving(true);setSavingAction(notificarCliente?'notify':'save');setError('');try{
   const os=await api.post(`/tecnico/ordens-servico/${selected.idOrdemServico}/orcamento`,{...form,valorServico:Number(form.valorServico),versao:selected.versao,notificarCliente});
   setSelected(os);setNextStatus(os.status);setForm({diagnostico:os.diagnostico||'',servicoRealizado:os.servicoRealizado||'',valorServico:os.valorServico??'',valorServicoPrazo:os.valorServicoPrazo??'',parcelasPrazo:os.parcelasPrazo??5,observacoes:os.observacoes||''});
-  setNotice(notificarCliente?'Orçamento salvo e envio automático de WhatsApp agendado para o cliente.':'Orçamento salvo sem aviso no WhatsApp. A OS está aguardando aprovação.');
+  if(notificarCliente){
+    const envio = os.whatsappEnvio;
+    if(envio && (envio.status === 'FALHA' || envio.status === 'BLOQUEADO')){
+      const motivo = envio.ultimoErro || 'Erro ao conectar ou enviar pelo WhatsApp';
+      setError(`Atenção: O orçamento foi salvo, mas o WhatsApp NÃO foi enviado ao cliente! Motivo: ${motivo}`);
+      setNotice('');
+      window.alert(`⚠️ Atenção: O orçamento foi salvo, mas a mensagem de WhatsApp NÃO pôde ser enviada ao cliente!\n\nMotivo:\n${motivo}`);
+    } else {
+      setNotice('Orçamento salvo e envio automático de WhatsApp agendado para o cliente.');
+    }
+  } else {
+    setNotice('Orçamento salvo sem aviso no WhatsApp. A OS está aguardando aprovação.');
+  }
   setOrders(a=>a.map(o=>o.idOrdemServico===os.idOrdemServico?os:o));
   setWhatsappRefresh(n=>n+1);
   try{setHistory(await api.get(`/tecnico/ordens-servico/${os.idOrdemServico}/historico`))}catch{setHistory([])}
  }catch(e){setError(e.message);if(e.status===409)setConflict(true)}finally{setSaving(false);setSavingAction('')}}
  async function markReady(){if(saving||conflict)return;setSaving(true);setError('');try{
   const os=await api.post(`/tecnico/ordens-servico/${selected.idOrdemServico}/pronto`,{versao:selected.versao});setSelected(os);setNextStatus(os.status);setReadyConfirm(false);
-  setOrders(a=>a.map(o=>o.idOrdemServico===os.idOrdemServico?os:o));setNotice('Aparelho marcado como pronto. A retirada e o pagamento continuam no atendimento.');
+  const envio = os.whatsappEnvio;
+  if(envio && (envio.status === 'FALHA' || envio.status === 'BLOQUEADO')){
+    const motivo = envio.ultimoErro || 'Erro ao conectar ou enviar pelo WhatsApp';
+    setError(`Atenção: O aparelho foi marcado como pronto, mas o WhatsApp NÃO foi enviado! Motivo: ${motivo}`);
+    window.alert(`⚠️ Atenção: O aparelho foi marcado como pronto, mas a mensagem de WhatsApp NÃO pôde ser enviada!\n\nMotivo:\n${motivo}`);
+  } else {
+    setNotice('Aparelho marcado como pronto. A retirada e o pagamento continuam no atendimento.');
+  }
+  setOrders(a=>a.map(o=>o.idOrdemServico===os.idOrdemServico?os:o));
   setWhatsappRefresh(n=>n+1);
   try{setHistory(await api.get(`/tecnico/ordens-servico/${os.idOrdemServico}/historico`))}catch{setHistory([])}
  }catch(e){setError(e.message);if(e.status===409)setConflict(true)}finally{setSaving(false)}}

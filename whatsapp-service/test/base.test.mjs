@@ -69,6 +69,23 @@ test('dois modelos configuraveis e sem interpolacao de codigo', () => {
     assert.match(orcamento, /Troca do conector HDMI/);
     assert.match(orcamento, /180,00 à vista/);
     assert.match(orcamento, /200,00 à prazo em até 5x/);
+    assert.match(orcamento, /Aguardamos seu retorno e estamos a disposição para qualquer dúvida🤜🤛!/);
+    assert.doesNotMatch(orcamento, /Observações:/);
+
+    const orcamentoComObs = renderMessage({
+        type: 'ORCAMENTO',
+        os: 4,
+        cliente: 'Ana',
+        equipamento: 'Sony PlayStation 5',
+        valor: '180,00',
+        valor_vista: '180,00',
+        valor_prazo: '200,00',
+        parcelas: '5',
+        diagnostico: 'HDMI',
+        servico: 'Troca do conector HDMI',
+        observacoes: 'Aparelho veio sem os cabos originais.'
+    }, {});
+    assert.match(orcamentoComObs, /Observações: Aparelho veio sem os cabos originais\./);
 
     const pronto = renderMessage({
         type: 'PRONTO',

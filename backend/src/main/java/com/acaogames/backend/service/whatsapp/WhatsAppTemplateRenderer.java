@@ -23,8 +23,9 @@ public class WhatsAppTemplateRenderer {
                     + "Valor do orçamento:\n"
                     + "R$ {valor_prazo} à prazo em até {parcelas}x\n"
                     + "R$ {valor_vista} à vista\n\n"
+                    + "{bloco_observacoes}"
                     + "Diagnóstico: {diagnostico}\n"
-                    + "Aguardamos seu retorno!";
+                    + "Aguardamos seu retorno e estamos a disposição para qualquer dúvida🤜🤛!";
 
     private static final String DEFAULT_PRONTO_TEMPLATE =
             "{saudacao}, {cliente}! Seu aparelho {equipamento} (OS #{os})!\n"
@@ -73,6 +74,9 @@ public class WhatsAppTemplateRenderer {
         }
 
         String saudacao = greetingFor(agora);
+        String obsRaw = trim(stringValue(event.getOrDefault("observacoes", event.get("observacao"))));
+        String blocoObservacoes = obsRaw.isEmpty() ? "" : "Observações: " + obsRaw + "\n\n";
+
         return template
                 .replace("{saudacao}", saudacao)
                 .replace("{cliente}", stringValue(event.get("cliente")))
@@ -83,7 +87,11 @@ public class WhatsAppTemplateRenderer {
                 .replace("{valor_prazo}", stringValue(event.getOrDefault("valor_prazo", event.get("valor"))))
                 .replace("{parcelas}", stringValue(event.getOrDefault("parcelas", "5")))
                 .replace("{valor_vista}", stringValue(event.getOrDefault("valor_vista", event.get("valor"))))
-                .replace("{valor}", stringValue(event.get("valor")));
+                .replace("{valor}", stringValue(event.get("valor")))
+                .replace("{bloco_observacoes}", blocoObservacoes)
+                .replace("{observacoes}", obsRaw)
+                .replace("{Observações}", obsRaw)
+                .replace("{observacao}", obsRaw);
     }
 
     static String greetingFor(ZonedDateTime agora) {

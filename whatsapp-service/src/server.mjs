@@ -294,6 +294,7 @@ export function createWhatsAppApp({
                 connected: state.connected,
                 accountOK: state.accountOK,
                 qrPending: state.qrPending,
+                qrCode: state.qrCode || null,
                 sendToCustomers: state.sendToCustomers,
                 senderPhone: state.senderPhone,
                 lastError: state.lastError,
@@ -392,7 +393,11 @@ export function createWhatsAppApp({
             state.connected = false;
             state.accountOK = false;
             state.qrPending = true;
+            state.qrCode = value;
             state.lastError = 'Aguardando leitura do QR Code no terminal do serviço WhatsApp.';
+            try {
+                fs.writeFileSync(path.join(root, 'last_qr.txt'), value, 'utf8');
+            } catch {}
             console.log('Escaneie este QR no WhatsApp Business da loja (Aparelhos conectados):');
             qr.generate(value, { small: true });
         });
@@ -400,6 +405,12 @@ export function createWhatsAppApp({
         client.on('ready', () => {
             state.connected = true;
             state.qrPending = false;
+            state.qrCode = null;
+            try {
+                if (fs.existsSync(path.join(root, 'last_qr.txt'))) {
+                    fs.unlinkSync(path.join(root, 'last_qr.txt'));
+                }
+            } catch {}
             state.senderPhone = client.info?.wid?.user || null;
 
             if (expectedSenderError) {

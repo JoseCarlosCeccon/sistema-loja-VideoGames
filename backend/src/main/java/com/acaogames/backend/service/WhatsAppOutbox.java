@@ -84,16 +84,16 @@ public class WhatsAppOutbox implements CommandLineRunner {
         );
     }
 
-    public void register(OrdemServico os) {
+    public Map<String, Object> register(OrdemServico os) {
         if (!enabled || os == null || os.getCliente() == null || os.getEquipamento() == null) {
-            return;
+            return null;
         }
 
         String type = "AGUARDANDO_APROVACAO".equals(os.getStatus())
                 ? "ORCAMENTO"
                 : "PRONTO".equals(os.getStatus()) ? "PRONTO" : null;
         if (type == null) {
-            return;
+            return null;
         }
 
         if ("ORCAMENTO".equals(type) && (
@@ -101,7 +101,7 @@ public class WhatsAppOutbox implements CommandLineRunner {
                         || isBlank(os.getDiagnostico())
                         || isBlank(os.getServicoRealizado())
         )) {
-            return;
+            return null;
         }
 
         try {
@@ -131,6 +131,7 @@ public class WhatsAppOutbox implements CommandLineRunner {
                 dedup.put("valor_vista", valorVista);
                 dedup.put("valor_prazo", valorPrazo);
                 dedup.put("parcelas", String.valueOf(parcelas));
+                dedup.put("observacoes", safeTrim(os.getObservacoes()));
 
                 payload.put("diagnostico", safeTrim(os.getDiagnostico()));
                 payload.put("servico", safeTrim(os.getServicoRealizado()));
@@ -138,6 +139,7 @@ public class WhatsAppOutbox implements CommandLineRunner {
                 payload.put("valor_vista", valorVista);
                 payload.put("valor_prazo", valorPrazo);
                 payload.put("parcelas", String.valueOf(parcelas));
+                payload.put("observacoes", safeTrim(os.getObservacoes()));
             } else {
                 payload.put("diagnostico", "");
                 payload.put("servico", "");
@@ -145,6 +147,7 @@ public class WhatsAppOutbox implements CommandLineRunner {
                 payload.put("valor_vista", "");
                 payload.put("valor_prazo", "");
                 payload.put("parcelas", "");
+                payload.put("observacoes", "");
             }
 
             String key = Base64.getUrlEncoder().withoutPadding().encodeToString(
@@ -179,10 +182,17 @@ public class WhatsAppOutbox implements CommandLineRunner {
                     initialError,
                     now
             );
+
+            // Não processa síncrono no register para respeitar desacoplamento do outbox
+            List<Map<String, Object>> latest = db.queryForList(
+                    "SELECT id, status, ultimo_erro AS ultimoErro, tipo_evento AS tipoEvento, destinatario FROM whatsapp_outbox WHERE event_key=?",
+                    key
+            );
+            return latest.isEmpty() ? null : latest.get(0);
         } catch (Exception ex) {
-            // Nao bloqueia o registro do orcamento ou a conclusao do aparelho.
             System.err.println("Aviso: nao foi possivel enfileirar notificacao WhatsApp para OS #"
                     + os.getIdOrdemServico() + ": " + ex.getMessage());
+            return null;
         }
     }
 

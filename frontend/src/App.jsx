@@ -5,6 +5,7 @@ import ServiceOrderStatusBadge from "./components/ServiceOrderStatusBadge";
 import UserMenu from "./components/UserMenu";
 import { formatCpf, formatPhone } from "./utils/masks";
 import { canRegisterServiceOrderExit } from "./utils/serviceOrderStatus";
+import { isStandaloneSection, resolveMenuSection } from "./utils/navigation";
 import currentDesignCss from "./current-design.css?raw";
 import fundoPersonagensUrl from "./assets/images/FUNDO DE PERSONAGENS.jpg";
 import logoAcaoGames from "./assets/images/logo acao games.jpg";
@@ -26,12 +27,14 @@ const EquipamentosPage = lazy(() => import("./pages/Equipamentos"));
 const EstoquePage = lazy(() => import("./pages/Estoque"));
 const RelatoriosPage = lazy(() => import("./pages/Relatorios"));
 const TecnicoPage = lazy(() => import("./pages/Tecnico"));
+const EncomendasPage = lazy(() => import("./pages/Encomendas"));
 
 const navItems = [
   { id: "dashboard", label: "Home", icon: <SvgIcon src={homeIcon} size={14} /> },
   { id: "clientes", label: "Clientes", icon: <SvgIcon src={userIcon} size={14} /> },
   { id: "equipamentos", label: "Equipamentos", icon: <SvgIcon src={gameIcon} size={14} /> },
   { id: "produtos", label: "Estoque", icon: <SvgIcon src={packageIcon} size={14} /> },
+  { id: "encomendas", label: "Pedidos / Mural", icon: <SvgIcon src={fileTextIcon} size={14} /> },
   { id: "caixa", label: "Caixa", icon: <SvgIcon src={cashRegisterIcon} size={14} /> },
   { id: "relatorios", label: "Relatorios", icon: <SvgIcon src={graphIcon} size={14} /> }
 ];
@@ -308,31 +311,13 @@ function App() {
       return;
     }
 
-    if (item.id === "clientes") {
-      openClientesPage();
-      return;
+    const section = resolveMenuSection(item.id);
+    if (section) {
+      startTransition(() => {
+        setActiveSection(section);
+      });
+      setFeedback(null);
     }
-
-    if (item.id === "equipamentos") {
-      openEquipamentosPage();
-      return;
-    }
-
-    if (item.id === "produtos") {
-      openEstoquePage();
-      return;
-    }
-
-    if (item.id === "caixa") {
-      openCaixaPage();
-      return;
-    }
-
-    if (item.id === "relatorios") {
-      openRelatoriosPage();
-      return;
-    }
-
   }
 
   function handleAction(action) {
@@ -797,11 +782,7 @@ function App() {
   )?.total || 0;
   const oldestReadyDate = findOldestReadyDate(ordens);
   const monitoredProducts = Number(dashboard.produtosCadastrados || produtos.length || 0);
-  const isStandalonePage = activeSection === "clientes"
-    || activeSection === "equipamentos"
-    || activeSection === "produtos"
-    || activeSection === "caixa"
-    || activeSection === "relatorios";
+  const isStandalonePage = isStandaloneSection(activeSection);
 
   if (!authUser) {
     return <LoginPage message={authNotice} onAuthenticated={handleAuthenticated} />;
@@ -896,6 +877,10 @@ function App() {
               onFeedback={setFeedback}
               onDashboardRefresh={loadDashboard}
             />
+          ) : null}
+
+          {activeSection === "encomendas" ? (
+            <EncomendasPage />
           ) : null}
 
           {activeSection === "relatorios" ? (
