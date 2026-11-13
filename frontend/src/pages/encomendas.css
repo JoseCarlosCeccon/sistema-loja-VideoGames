@@ -10,10 +10,11 @@
   justify-content: space-between;
   align-items: center;
   gap: 16px;
-  background: var(--surface);
-  border: 1px solid var(--border);
-  padding: 16px 20px;
-  border-radius: var(--radius);
+  background: var(--panel, #141d25);
+  border: 1px solid var(--line, rgba(121, 132, 143, 0.2));
+  padding: 18px 24px;
+  border-radius: 12px;
+  box-shadow: 0 4px 20px rgba(0, 0, 0, 0.15);
 }
 
 .postits-header h1 {
@@ -22,40 +23,75 @@
   display: flex;
   align-items: center;
   gap: 10px;
+  color: var(--text, #f8fbff);
 }
 
 .postits-filters {
   display: flex;
   flex-wrap: wrap;
-  gap: 10px;
+  gap: 12px;
   align-items: center;
 }
 
 .postits-tabs {
   display: flex;
-  background: var(--surface-subtle, rgba(255, 255, 255, 0.05));
+  background: rgba(255, 255, 255, 0.04);
   border-radius: 8px;
   padding: 4px;
-  border: 1px solid var(--border);
+  border: 1px solid var(--line, rgba(121, 132, 143, 0.2));
 }
 
 .postits-tab-btn {
   background: transparent;
   border: none;
-  color: var(--text-muted);
-  padding: 6px 14px;
-  font-size: 0.9rem;
-  font-weight: 500;
+  color: var(--muted, #a8b2bd);
+  padding: 8px 16px;
+  font-size: 0.88rem;
+  font-weight: 600;
   cursor: pointer;
   border-radius: 6px;
   transition: all 0.2s ease;
 }
 
-.postits-tab-btn.active {
-  background: var(--primary, #1e9df1);
+.postits-tab-btn:hover {
   color: #fff;
-  font-weight: 600;
+  background: rgba(255, 255, 255, 0.04);
 }
+
+.postits-tab-btn.active {
+  background: var(--cyan, #11a8c7);
+  color: #ffffff;
+  font-weight: 700;
+  box-shadow: 0 2px 8px rgba(17, 168, 199, 0.35);
+}
+
+/* Search input on main page */
+.postit-search-input {
+  width: 100%;
+  box-sizing: border-box;
+  background: #0d151c;
+  border: 1px solid var(--line-strong, rgba(142, 153, 164, 0.3));
+  border-radius: 8px;
+  padding: 9px 14px;
+  color: var(--text, #f8fafc);
+  font-size: 0.9rem;
+  outline: none;
+  transition: border-color 0.18s, box-shadow 0.18s, background 0.18s;
+}
+
+.postit-search-input::placeholder {
+  color: #64748b;
+}
+
+.postit-search-input:focus {
+  border-color: var(--cyan, #11a8c7);
+  background: #101b24;
+  box-shadow: 0 0 0 3px rgba(17, 168, 199, 0.2);
+}
+
+/* ==========================================================================
+   GRID DE POST-ITS
+   ========================================================================== */
 
 .postits-grid {
   display: grid;
@@ -71,15 +107,15 @@
   flex-direction: column;
   justify-content: space-between;
   min-height: 230px;
-  box-shadow: 0 10px 20px rgba(0, 0, 0, 0.15), 0 3px 6px rgba(0, 0, 0, 0.1);
+  box-shadow: 0 10px 24px rgba(0, 0, 0, 0.25), 0 3px 6px rgba(0, 0, 0, 0.15);
   transition: transform 0.2s ease, box-shadow 0.2s ease;
   color: #1a1a1a;
-  border-top: 5px solid rgba(0, 0, 0, 0.2);
+  border-top: 5px solid rgba(0, 0, 0, 0.22);
 }
 
 .postit-card:hover {
   transform: translateY(-4px) rotate(-0.5deg);
-  box-shadow: 0 14px 26px rgba(0, 0, 0, 0.22);
+  box-shadow: 0 16px 30px rgba(0, 0, 0, 0.32);
 }
 
 /* Cores dos Post-its */
@@ -108,7 +144,7 @@
   top: 10px;
   right: 14px;
   font-size: 18px;
-  opacity: 0.6;
+  opacity: 0.7;
 }
 
 .postit-header {
@@ -125,7 +161,7 @@
 
 .postit-phone {
   font-size: 0.9rem;
-  color: #333;
+  color: #222;
   display: flex;
   align-items: center;
   gap: 6px;
@@ -135,7 +171,7 @@
 .postit-body {
   flex: 1;
   margin: 10px 0;
-  background: rgba(255, 255, 255, 0.4);
+  background: rgba(255, 255, 255, 0.45);
   padding: 10px 12px;
   border-radius: 8px;
   font-size: 0.95rem;
@@ -143,23 +179,24 @@
   white-space: pre-wrap;
   word-break: break-word;
   color: #1c1c1c;
-  border: 1px dashed rgba(0, 0, 0, 0.15);
+  border: 1px dashed rgba(0, 0, 0, 0.18);
 }
 
 .postit-sinal {
   font-size: 0.85rem;
-  font-weight: 600;
+  font-weight: 700;
   color: #155724;
   background: #d4edda;
-  padding: 2px 8px;
+  padding: 3px 8px;
   border-radius: 4px;
   display: inline-block;
   margin-top: 6px;
+  border: 1px solid rgba(21, 87, 36, 0.2);
 }
 
 .postit-date {
   font-size: 0.8rem;
-  color: #555;
+  color: #444;
   margin-top: 6px;
 }
 
@@ -169,7 +206,7 @@
   gap: 8px;
   margin-top: 14px;
   padding-top: 12px;
-  border-top: 1px solid rgba(0, 0, 0, 0.1);
+  border-top: 1px solid rgba(0, 0, 0, 0.12);
   justify-content: flex-end;
 }
 
@@ -193,6 +230,7 @@
 
 .postit-btn-whatsapp:hover {
   background: #1ebc59;
+  transform: translateY(-1px);
 }
 
 .postit-btn-done {
@@ -202,6 +240,7 @@
 
 .postit-btn-done:hover {
   background: #1b5e20;
+  transform: translateY(-1px);
 }
 
 .postit-btn-reopen {
@@ -211,6 +250,7 @@
 
 .postit-btn-reopen:hover {
   background: #e65100;
+  transform: translateY(-1px);
 }
 
 .postit-btn-delete {
@@ -221,13 +261,351 @@
 .postit-btn-delete:hover {
   background: #c62828;
   color: #fff;
+  transform: translateY(-1px);
 }
 
 .postit-empty {
   text-align: center;
   padding: 60px 20px;
-  background: var(--surface);
-  border: 2px dashed var(--border);
-  border-radius: var(--radius);
-  color: var(--text-muted);
+  background: var(--panel, #141d25);
+  border: 2px dashed var(--line, rgba(121, 132, 143, 0.2));
+  border-radius: 12px;
+  color: var(--muted, #a8b2bd);
+}
+
+/* ==========================================================================
+   MODAL DE ENCOMENDAS (Novo Post-it de Pedido / Edição)
+   Inspirado nos principais designs modernos de UI (Linear, Raycast, Vercel)
+   ========================================================================== */
+
+.postit-modal-backdrop {
+  position: fixed;
+  inset: 0;
+  z-index: 999;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  padding: 20px;
+  background:
+    radial-gradient(circle at 50% 15%, rgba(17, 168, 199, 0.16), transparent 55%),
+    rgba(6, 10, 14, 0.82);
+  backdrop-filter: blur(12px) saturate(180%);
+  animation: postitFadeIn 0.2s cubic-bezier(0.16, 1, 0.3, 1);
+}
+
+.postit-modal-card {
+  width: 100%;
+  max-width: 560px;
+  background:
+    linear-gradient(180deg, #18232c 0%, #101921 100%),
+    #141f29;
+  border: 1px solid rgba(255, 255, 255, 0.12);
+  border-top: 1px solid rgba(112, 227, 255, 0.35);
+  border-radius: 16px;
+  box-shadow:
+    0 24px 64px rgba(0, 0, 0, 0.7),
+    0 4px 16px rgba(0, 0, 0, 0.5),
+    0 0 0 1px rgba(0, 0, 0, 0.3),
+    0 0 25px rgba(17, 168, 199, 0.12);
+  display: flex;
+  flex-direction: column;
+  overflow: hidden;
+  animation: postitPop 0.24s cubic-bezier(0.16, 1, 0.3, 1);
+  color: #f1f5f9;
+}
+
+@keyframes postitFadeIn {
+  from { opacity: 0; }
+  to { opacity: 1; }
+}
+
+@keyframes postitPop {
+  from {
+    opacity: 0;
+    transform: scale(0.96) translateY(-10px);
+  }
+  to {
+    opacity: 1;
+    transform: scale(1) translateY(0);
+  }
+}
+
+/* Modal Header */
+.postit-modal-header {
+  display: flex;
+  align-items: flex-start;
+  justify-content: space-between;
+  gap: 16px;
+  padding: 22px 26px 18px;
+  border-bottom: 1px solid rgba(255, 255, 255, 0.08);
+  background:
+    radial-gradient(circle at 10% 0%, rgba(17, 168, 199, 0.12), transparent 30%),
+    rgba(255, 255, 255, 0.02);
+}
+
+.postit-modal-header-titles {
+  display: flex;
+  flex-direction: column;
+  gap: 4px;
+}
+
+.postit-modal-eyebrow {
+  color: #70e3ff;
+  font-size: 0.7rem;
+  font-weight: 800;
+  letter-spacing: 0.12em;
+  text-transform: uppercase;
+}
+
+.postit-modal-header h2 {
+  margin: 0;
+  font-size: 1.35rem;
+  font-weight: 700;
+  color: #f8fafc;
+  letter-spacing: -0.02em;
+}
+
+.postit-modal-header p {
+  margin: 0;
+  font-size: 0.84rem;
+  color: #94a3b8;
+  line-height: 1.4;
+}
+
+.postit-modal-close {
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  width: 34px;
+  height: 34px;
+  border-radius: 50%;
+  border: 1px solid rgba(255, 255, 255, 0.12);
+  background: rgba(255, 255, 255, 0.06);
+  color: #cbd5e1;
+  font-size: 1rem;
+  cursor: pointer;
+  transition: all 0.18s ease;
+  flex-shrink: 0;
+}
+
+.postit-modal-close:hover {
+  background: rgba(239, 68, 68, 0.2);
+  border-color: rgba(239, 68, 68, 0.5);
+  color: #ef4444;
+  transform: rotate(90deg);
+}
+
+/* Error Banner */
+.postit-modal-error {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+  margin: 16px 26px 0;
+  padding: 10px 14px;
+  background: rgba(239, 68, 68, 0.15);
+  border: 1px solid rgba(239, 68, 68, 0.35);
+  border-radius: 8px;
+  color: #fca5a5;
+  font-size: 0.88rem;
+}
+
+/* Form & Body */
+.postit-modal-form {
+  display: flex;
+  flex-direction: column;
+}
+
+.postit-modal-body {
+  padding: 22px 26px;
+  display: flex;
+  flex-direction: column;
+  gap: 18px;
+}
+
+.postit-form-row {
+  display: grid;
+  grid-template-columns: 1fr 1fr;
+  gap: 16px;
+}
+
+@media (max-width: 540px) {
+  .postit-form-row {
+    grid-template-columns: 1fr;
+  }
+}
+
+.postit-form-field {
+  display: flex;
+  flex-direction: column;
+  gap: 6px;
+}
+
+.postit-form-field label {
+  font-size: 0.74rem;
+  font-weight: 700;
+  text-transform: uppercase;
+  letter-spacing: 0.06em;
+  color: #94a3b8;
+  display: flex;
+  align-items: center;
+  gap: 4px;
+}
+
+.postit-form-field label .req {
+  color: #ef4444;
+  font-size: 0.85rem;
+}
+
+/* Modal Inputs */
+.postit-input {
+  width: 100%;
+  box-sizing: border-box;
+  background: #0d151c;
+  border: 1px solid rgba(142, 153, 164, 0.3);
+  border-radius: 8px;
+  padding: 10px 14px;
+  color: #f8fafc;
+  font-size: 0.92rem;
+  outline: none;
+  box-shadow: inset 0 1px 2px rgba(0, 0, 0, 0.35);
+  transition: border-color 0.18s ease, box-shadow 0.18s ease, background 0.18s ease;
+}
+
+.postit-input::placeholder {
+  color: #64748b;
+  opacity: 1;
+}
+
+.postit-input:focus {
+  border-color: #11a8c7;
+  background: #0f1822;
+  box-shadow:
+    inset 0 1px 2px rgba(0, 0, 0, 0.35),
+    0 0 0 3px rgba(17, 168, 199, 0.22);
+}
+
+.postit-textarea {
+  resize: vertical;
+  min-height: 84px;
+  line-height: 1.45;
+}
+
+/* Input Currency */
+.postit-input-currency {
+  position: relative;
+  display: flex;
+  align-items: center;
+}
+
+.postit-currency-prefix {
+  position: absolute;
+  left: 12px;
+  color: #94a3b8;
+  font-weight: 700;
+  font-size: 0.88rem;
+  pointer-events: none;
+}
+
+.postit-input-with-prefix {
+  padding-left: 38px;
+}
+
+/* Color Picker */
+.postit-color-picker {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+  height: 40px;
+}
+
+.postit-color-btn {
+  width: 32px;
+  height: 32px;
+  border-radius: 50%;
+  border: 2px solid rgba(0, 0, 0, 0.15);
+  cursor: pointer;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  position: relative;
+  outline: none;
+  transition: transform 0.15s ease, box-shadow 0.15s ease;
+  padding: 0;
+}
+
+.postit-color-btn:hover {
+  transform: translateY(-2px) scale(1.08);
+}
+
+.postit-color-btn.selected {
+  transform: translateY(-2px) scale(1.12);
+  border: 2px solid #ffffff;
+  box-shadow:
+    0 0 0 3px #11a8c7,
+    0 4px 10px rgba(0, 0, 0, 0.4);
+}
+
+.postit-color-check {
+  font-size: 13px;
+  font-weight: 900;
+  color: #111;
+  text-shadow: 0 0 2px rgba(255, 255, 255, 0.8);
+}
+
+/* Modal Footer */
+.postit-modal-footer {
+  display: flex;
+  align-items: center;
+  justify-content: flex-end;
+  gap: 12px;
+  padding: 16px 26px;
+  background: rgba(11, 17, 23, 0.75);
+  border-top: 1px solid rgba(255, 255, 255, 0.08);
+}
+
+.postit-btn-cancel {
+  background: rgba(255, 255, 255, 0.06);
+  border: 1px solid rgba(255, 255, 255, 0.14);
+  color: #cbd5e1;
+  border-radius: 8px;
+  font-weight: 600;
+  padding: 10px 18px;
+  font-size: 0.9rem;
+  cursor: pointer;
+  transition: all 0.18s ease;
+}
+
+.postit-btn-cancel:hover {
+  background: rgba(255, 255, 255, 0.12);
+  color: #ffffff;
+  border-color: rgba(255, 255, 255, 0.22);
+}
+
+.postit-btn-submit {
+  display: inline-flex;
+  align-items: center;
+  gap: 8px;
+  background: linear-gradient(135deg, #11a8c7 0%, #0d8ca7 100%);
+  border: 1px solid rgba(112, 227, 255, 0.35);
+  color: #ffffff;
+  border-radius: 8px;
+  font-weight: 700;
+  padding: 10px 22px;
+  font-size: 0.92rem;
+  cursor: pointer;
+  box-shadow: 0 4px 14px rgba(17, 168, 199, 0.35);
+  transition: all 0.18s ease;
+}
+
+.postit-btn-submit:hover:not(:disabled) {
+  transform: translateY(-1px);
+  box-shadow: 0 6px 20px rgba(17, 168, 199, 0.48);
+  filter: brightness(1.08);
+}
+
+.postit-btn-submit:disabled,
+.postit-btn-cancel:disabled {
+  opacity: 0.6;
+  cursor: not-allowed;
+  transform: none;
 }

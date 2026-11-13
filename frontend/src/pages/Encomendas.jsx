@@ -45,6 +45,16 @@ export default function EncomendasPage() {
     carregarEncomendas();
   }, []);
 
+  useEffect(() => {
+    function handleKeyDown(e) {
+      if (e.key === "Escape" && showModal) {
+        setShowModal(false);
+      }
+    }
+    window.addEventListener("keydown", handleKeyDown);
+    return () => window.removeEventListener("keydown", handleKeyDown);
+  }, [showModal]);
+
   function abrirModal(item = null) {
     if (item) {
       setEditingItem(item);
@@ -206,8 +216,8 @@ export default function EncomendasPage() {
         <div style={{ minWidth: 260, maxWidth: 380, flex: 1 }}>
           <input
             type="text"
-            className="input-field"
-            placeholder="Buscar por cliente, telefone ou pedido..."
+            className="postit-search-input"
+            placeholder="🔍 Buscar por cliente, telefone ou pedido..."
             value={query}
             onChange={(e) => setQuery(e.target.value)}
           />
@@ -322,118 +332,161 @@ export default function EncomendasPage() {
 
       {/* Modal de Criação / Edição */}
       {showModal && (
-        <div className="modal-backdrop" onClick={() => setShowModal(false)}>
+        <div className="postit-modal-backdrop" onClick={() => setShowModal(false)}>
           <div
-            className="modal-content"
+            className="postit-modal-card"
             onClick={(e) => e.stopPropagation()}
-            style={{ maxWidth: 500, width: "95%" }}
+            role="dialog"
+            aria-modal="true"
           >
-            <div className="modal-header">
-              <h2>{editingItem ? "Editar Post-it / Pedido" : "Novo Post-it de Pedido"}</h2>
-              <button type="button" className="close-button" onClick={() => setShowModal(false)}>
-                &times;
+            {/* Header */}
+            <div className="postit-modal-header">
+              <div className="postit-modal-header-titles">
+                <span className="postit-modal-eyebrow">Mural de Pedidos</span>
+                <h2>{editingItem ? "Editar Post-it / Pedido" : "Novo Post-it de Pedido"}</h2>
+                <p>
+                  {editingItem
+                    ? "Atualize as informações do pedido na parede."
+                    : "Preencha os dados do cliente para gerar o post-it na parede."}
+                </p>
+              </div>
+              <button
+                type="button"
+                className="postit-modal-close"
+                onClick={() => setShowModal(false)}
+                title="Fechar (Esc)"
+              >
+                ✕
               </button>
             </div>
 
-            {error && <div className="feedback-banner feedback-banner--error">{error}</div>}
-
-            <form onSubmit={salvar}>
-              <div className="form-group" style={{ marginBottom: 12 }}>
-                <label>Nome do Cliente *</label>
-                <input
-                  type="text"
-                  className="input-field"
-                  required
-                  placeholder="Ex: João da Silva"
-                  value={clienteNome}
-                  onChange={(e) => setClienteNome(e.target.value)}
-                />
+            {error && (
+              <div className="postit-modal-error">
+                <span>⚠️</span>
+                <span>{error}</span>
               </div>
+            )}
 
-              <div className="form-group" style={{ marginBottom: 12 }}>
-                <label>Telefone / WhatsApp *</label>
-                <input
-                  type="text"
-                  className="input-field"
-                  required
-                  placeholder="(28) 99999-9999"
-                  value={telefone}
-                  onChange={(e) => setTelefone(formatPhone(e.target.value))}
-                />
-              </div>
+            {/* Form */}
+            <form onSubmit={salvar} className="postit-modal-form">
+              <div className="postit-modal-body">
+                <div className="postit-form-row">
+                  <div className="postit-form-field">
+                    <label>
+                      Nome do Cliente <span className="req">*</span>
+                    </label>
+                    <input
+                      type="text"
+                      className="postit-input"
+                      required
+                      placeholder="Ex: João da Silva"
+                      value={clienteNome}
+                      onChange={(e) => setClienteNome(e.target.value)}
+                      autoFocus
+                    />
+                  </div>
 
-              <div className="form-group" style={{ marginBottom: 12 }}>
-                <label>O que o cliente encomendou / Pedido *</label>
-                <textarea
-                  className="input-field"
-                  required
-                  rows={3}
-                  placeholder="Ex: Jogo GTA VI PS5 mídia física ou Controle Xbox Series Branco"
-                  value={descricaoPedido}
-                  onChange={(e) => setDescricaoPedido(e.target.value)}
-                />
-              </div>
+                  <div className="postit-form-field">
+                    <label>
+                      Telefone / WhatsApp <span className="req">*</span>
+                    </label>
+                    <input
+                      type="text"
+                      className="postit-input"
+                      required
+                      placeholder="(28) 99999-9999"
+                      value={telefone}
+                      onChange={(e) => setTelefone(formatPhone(e.target.value))}
+                    />
+                  </div>
+                </div>
 
-              <div style={{ display: "grid", gridTemplateColumns: "1fr 1fr", gap: 12, marginBottom: 12 }}>
-                <div className="form-group">
-                  <label>Sinal / Entrada paga (R$)</label>
-                  <input
-                    type="number"
-                    step="0.01"
-                    min="0"
-                    className="input-field"
-                    placeholder="0,00"
-                    value={valorSinal}
-                    onChange={(e) => setValorSinal(e.target.value)}
+                <div className="postit-form-field">
+                  <label>
+                    O que o cliente encomendou / Pedido <span className="req">*</span>
+                  </label>
+                  <textarea
+                    className="postit-input postit-textarea"
+                    required
+                    rows={3}
+                    placeholder="Ex: Jogo GTA VI PS5 mídia física ou Controle Xbox Series Branco..."
+                    value={descricaoPedido}
+                    onChange={(e) => setDescricaoPedido(e.target.value)}
                   />
                 </div>
 
-                <div className="form-group">
-                  <label>Cor do Post-it</label>
-                  <div style={{ display: "flex", gap: 8, marginTop: 4 }}>
-                    {CORES.map((c) => (
-                      <button
-                        key={c.id}
-                        type="button"
-                        onClick={() => setCorPostit(c.id)}
-                        style={{
-                          width: 28,
-                          height: 28,
-                          borderRadius: "50%",
-                          background: c.hex,
-                          border: corPostit === c.id ? "3px solid #111" : "1px solid #ccc",
-                          cursor: "pointer",
-                          outline: "none"
-                        }}
-                        title={c.label}
+                <div className="postit-form-row">
+                  <div className="postit-form-field">
+                    <label>Sinal / Entrada paga (R$)</label>
+                    <div className="postit-input-currency">
+                      <span className="postit-currency-prefix">R$</span>
+                      <input
+                        type="number"
+                        step="0.01"
+                        min="0"
+                        className="postit-input postit-input-with-prefix"
+                        placeholder="0,00"
+                        value={valorSinal}
+                        onChange={(e) => setValorSinal(e.target.value)}
                       />
-                    ))}
+                    </div>
                   </div>
+
+                  <div className="postit-form-field">
+                    <label>Cor do Post-it</label>
+                    <div className="postit-color-picker">
+                      {CORES.map((c) => {
+                        const isSelected = corPostit === c.id;
+                        return (
+                          <button
+                            key={c.id}
+                            type="button"
+                            onClick={() => setCorPostit(c.id)}
+                            className={`postit-color-btn ${isSelected ? "selected" : ""}`}
+                            style={{ backgroundColor: c.hex }}
+                            title={`Cor: ${c.label}`}
+                          >
+                            {isSelected && <span className="postit-color-check">✓</span>}
+                          </button>
+                        );
+                      })}
+                    </div>
+                  </div>
+                </div>
+
+                <div className="postit-form-field">
+                  <label>Observações adicionais (opcional)</label>
+                  <input
+                    type="text"
+                    className="postit-input"
+                    placeholder="Ex: Disse que prefere vir buscar aos sábados..."
+                    value={observacoes}
+                    onChange={(e) => setObservacoes(e.target.value)}
+                  />
                 </div>
               </div>
 
-              <div className="form-group" style={{ marginBottom: 20 }}>
-                <label>Observações adicionais (opcional)</label>
-                <input
-                  type="text"
-                  className="input-field"
-                  placeholder="Ex: Disse que prefere vir buscar aos sábados"
-                  value={observacoes}
-                  onChange={(e) => setObservacoes(e.target.value)}
-                />
-              </div>
-
-              <div style={{ display: "flex", justifyContent: "flex-end", gap: 10 }}>
+              {/* Footer */}
+              <div className="postit-modal-footer">
                 <button
                   type="button"
-                  className="secondary-button"
+                  className="postit-btn-cancel"
                   onClick={() => setShowModal(false)}
                   disabled={saving}
                 >
                   Cancelar
                 </button>
-                <button type="submit" className="primary-button" disabled={saving}>
-                  {saving ? "Salvando..." : editingItem ? "Salvar Alterações" : "Colar Post-it na Parede 📌"}
+                <button type="submit" className="postit-btn-submit" disabled={saving}>
+                  {saving ? (
+                    "Salvando..."
+                  ) : editingItem ? (
+                    "Salvar Alterações"
+                  ) : (
+                    <>
+                      <span>Colar Post-it na Parede</span>
+                      <span>📌</span>
+                    </>
+                  )}
                 </button>
               </div>
             </form>
