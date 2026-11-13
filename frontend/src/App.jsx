@@ -8,7 +8,7 @@ import { canRegisterServiceOrderExit } from "./utils/serviceOrderStatus";
 import { isStandaloneSection, resolveMenuSection } from "./utils/navigation";
 import currentDesignCss from "./current-design.css?raw";
 import fundoPersonagensUrl from "./assets/images/FUNDO DE PERSONAGENS.jpg";
-import logoAcaoGames from "./assets/images/logo acao games.jpg";
+import logoAcaoGames from "./assets/images/logo-acao-games.png";
 import arrowDownIcon from "./assets/icons/arrow-down-to-line.svg";
 import arrowUpIcon from "./assets/icons/arrow-up-from-line.svg";
 import cartIcon from "./assets/icons/bootstrap_cart_plus.svg";
