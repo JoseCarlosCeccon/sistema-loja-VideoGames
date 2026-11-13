@@ -75,19 +75,36 @@ textarea:focus-visible {
 }
 
 .brand-link {
-  width: 52px;
+  display: inline-flex;
+  align-items: center;
+  justify-content: flex-start;
   height: 52px;
-  border: 1px solid var(--line);
-  border-radius: var(--radius-md);
-  background: #ffffff;
-  box-shadow: 0 8px 18px rgba(15, 23, 42, 0.08);
+  width: auto;
+  min-width: 120px;
+  max-width: 190px;
+  padding: 0;
+  border: 0;
+  border-radius: 0;
+  background: transparent;
+  box-shadow: none;
+  cursor: pointer;
+  transition: transform 0.18s ease, opacity 0.18s ease;
+}
+
+.brand-link:hover {
+  transform: scale(1.02);
+  opacity: 0.95;
 }
 
 .brand-logo-image {
-  width: 46px;
-  height: 46px;
-  border-radius: 6px;
+  height: 48px;
+  width: auto;
+  max-width: 185px;
+  border-radius: 0;
+  border: 0;
   object-fit: contain;
+  object-position: left center;
+  display: block;
 }
 
 .top-nav {
@@ -102,23 +119,25 @@ textarea:focus-visible {
 .top-nav__item {
   min-height: 40px;
   gap: 7px;
-  padding: 0 13px;
-  border-radius: var(--radius-sm);
-  font-size: 0.85rem;
-  font-weight: 500;
+  padding: 0 14px;
+  border-radius: 8px;
+  font-size: 0.88rem;
+  font-weight: 600;
+  color: #475569;
+  transition: all 0.18s ease;
 }
 
 .top-nav__item:hover {
-  color: var(--text);
+  color: #0f172a;
   border-color: var(--line);
-  background: #f3f7fb;
+  background: #f1f5f9;
 }
 
 .top-nav__item--active {
   color: #ffffff;
   border-color: var(--cyan);
   background: var(--cyan);
-  box-shadow: 0 8px 18px rgba(15, 143, 158, 0.2);
+  box-shadow: 0 4px 14px rgba(15, 143, 158, 0.28);
 }
 
 .header-actions {
@@ -1227,13 +1246,17 @@ td:first-child {
   }
 
   .brand-link {
-    width: 48px;
-    height: 48px;
+    height: 42px;
+    max-width: 145px;
+    border: 0;
+    box-shadow: none;
+    background: transparent;
   }
 
   .brand-logo-image {
-    width: 40px;
-    height: 40px;
+    height: 38px;
+    max-width: 140px;
+    border: 0;
   }
 
   .main-content {

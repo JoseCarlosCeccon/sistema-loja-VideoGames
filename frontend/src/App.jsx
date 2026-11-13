@@ -30,13 +30,13 @@ const TecnicoPage = lazy(() => import("./pages/Tecnico"));
 const EncomendasPage = lazy(() => import("./pages/Encomendas"));
 
 const navItems = [
-  { id: "dashboard", label: "Home", icon: <SvgIcon src={homeIcon} size={14} /> },
-  { id: "clientes", label: "Clientes", icon: <SvgIcon src={userIcon} size={14} /> },
-  { id: "equipamentos", label: "Equipamentos", icon: <SvgIcon src={gameIcon} size={14} /> },
-  { id: "produtos", label: "Estoque", icon: <SvgIcon src={packageIcon} size={14} /> },
-  { id: "encomendas", label: "Pedidos / Mural", icon: <SvgIcon src={fileTextIcon} size={14} /> },
-  { id: "caixa", label: "Caixa", icon: <SvgIcon src={cashRegisterIcon} size={14} /> },
-  { id: "relatorios", label: "Relatorios", icon: <SvgIcon src={graphIcon} size={14} /> }
+  { id: "dashboard", label: "Home", icon: <SvgIcon src={homeIcon} size={16} /> },
+  { id: "clientes", label: "Clientes", icon: <SvgIcon src={userIcon} size={16} /> },
+  { id: "equipamentos", label: "Equipamentos", icon: <SvgIcon src={gameIcon} size={16} /> },
+  { id: "produtos", label: "Estoque", icon: <SvgIcon src={packageIcon} size={16} /> },
+  { id: "encomendas", label: "Pedidos / Mural", icon: <SvgIcon src={fileTextIcon} size={16} /> },
+  { id: "caixa", label: "Caixa", icon: <SvgIcon src={cashRegisterIcon} size={16} /> },
+  { id: "relatorios", label: "Relatórios", icon: <SvgIcon src={graphIcon} size={16} /> }
 ];
 
 const actionItems = [
