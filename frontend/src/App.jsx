@@ -183,6 +183,7 @@ function App() {
 
     if (themeMode === "dark") {
       existingStyle?.remove();
+      document.documentElement.setAttribute("data-theme", "dark");
       window.localStorage.setItem("acao-games-theme-mode", "dark");
       return;
     }
@@ -196,6 +197,7 @@ function App() {
       existingStyle.textContent = currentDesignStyleContent;
     }
 
+    document.documentElement.setAttribute("data-theme", "light");
     window.localStorage.setItem("acao-games-theme-mode", "light");
   }, [themeMode]);
 

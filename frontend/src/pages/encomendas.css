@@ -609,3 +609,177 @@
   cursor: not-allowed;
   transform: none;
 }
+
+/* ==========================================================================
+   TEMA CLARO (data-theme="light") PARA ENCOMENDAS
+   ========================================================================== */
+
+[data-theme="light"] .postits-header {
+  background: #ffffff;
+  border-color: #dbe3ed;
+  box-shadow: 0 1px 3px rgba(15, 23, 42, 0.05);
+}
+
+[data-theme="light"] .postits-header h1 {
+  color: #172033;
+}
+
+[data-theme="light"] .postits-tabs {
+  background: #eef3f8;
+  border-color: #dbe3ed;
+}
+
+[data-theme="light"] .postits-tab-btn {
+  color: #334155;
+}
+
+[data-theme="light"] .postits-tab-btn:hover {
+  background: rgba(15, 23, 42, 0.05);
+  color: #172033;
+}
+
+[data-theme="light"] .postits-tab-btn.active {
+  background: #0f8f9e;
+  color: #ffffff;
+  box-shadow: 0 1px 4px rgba(15, 143, 158, 0.25);
+}
+
+/* Campo de busca (postit-search-input) no tema claro */
+[data-theme="light"] .postit-search-input {
+  background: #ffffff;
+  border: 1px solid #c9d4e2;
+  color: #172033;
+  box-shadow: 0 1px 2px rgba(15, 23, 42, 0.04);
+}
+
+[data-theme="light"] .postit-search-input::placeholder {
+  color: #94a3b8;
+}
+
+[data-theme="light"] .postit-search-input:focus {
+  background: #ffffff;
+  border-color: rgba(15, 143, 158, 0.5);
+  box-shadow: 0 0 0 3px rgba(15, 143, 158, 0.14);
+}
+
+[data-theme="light"] .postit-empty {
+  background: #ffffff;
+  border-color: #dbe3ed;
+  color: #66758a;
+}
+
+/* Modal no tema claro */
+[data-theme="light"] .postit-modal-backdrop {
+  background: rgba(15, 23, 42, 0.46);
+  backdrop-filter: blur(8px);
+}
+
+[data-theme="light"] .postit-modal-card {
+  background: #ffffff;
+  border: 1px solid #dbe3ed;
+  border-top: 1px solid #dbe3ed;
+  border-radius: 10px;
+  box-shadow: 0 24px 60px rgba(15, 23, 42, 0.18), 0 4px 16px rgba(15, 23, 42, 0.06);
+  color: #172033;
+}
+
+[data-theme="light"] .postit-modal-header {
+  border-bottom: 1px solid #dbe3ed;
+  background: #f8fafc;
+}
+
+[data-theme="light"] .postit-modal-eyebrow {
+  color: #0f8f9e;
+}
+
+[data-theme="light"] .postit-modal-header h2 {
+  color: #172033;
+}
+
+[data-theme="light"] .postit-modal-header p {
+  color: #66758a;
+}
+
+[data-theme="light"] .postit-modal-close {
+  background: #ffffff;
+  border: 1px solid #dbe3ed;
+  color: #334155;
+}
+
+[data-theme="light"] .postit-modal-close:hover {
+  background: #fff2f2;
+  border-color: #efbaba;
+  color: #d94747;
+}
+
+[data-theme="light"] .postit-modal-body {
+  background: #ffffff;
+}
+
+[data-theme="light"] .postit-form-field label {
+  color: #334155;
+}
+
+[data-theme="light"] .postit-input {
+  background: #ffffff;
+  border: 1px solid #c9d4e2;
+  color: #172033;
+  box-shadow: 0 1px 2px rgba(15, 23, 42, 0.04);
+}
+
+[data-theme="light"] .postit-input::placeholder {
+  color: #94a3b8;
+}
+
+[data-theme="light"] .postit-input:focus {
+  background: #ffffff;
+  border-color: rgba(15, 143, 158, 0.5);
+  box-shadow: 0 0 0 3px rgba(15, 143, 158, 0.14);
+}
+
+[data-theme="light"] .postit-currency-prefix {
+  color: #64748b;
+}
+
+[data-theme="light"] .postit-color-btn {
+  border: 2px solid rgba(0, 0, 0, 0.12);
+}
+
+[data-theme="light"] .postit-color-btn.selected {
+  border: 2px solid #ffffff;
+  box-shadow: 0 0 0 3px #0f8f9e, 0 2px 8px rgba(15, 23, 42, 0.15);
+}
+
+[data-theme="light"] .postit-color-check {
+  color: #0f172a;
+}
+
+[data-theme="light"] .postit-modal-footer {
+  background: #f8fafc;
+  border-top: 1px solid #dbe3ed;
+}
+
+[data-theme="light"] .postit-btn-cancel {
+  background: #ffffff;
+  border: 1px solid #dbe3ed;
+  color: #334155;
+}
+
+[data-theme="light"] .postit-btn-cancel:hover {
+  background: #f1f5f9;
+  border-color: #c9d4e2;
+  color: #172033;
+}
+
+[data-theme="light"] .postit-btn-submit {
+  background: #0f8f9e;
+  border: 1px solid rgba(15, 143, 158, 0.3);
+  color: #ffffff;
+  box-shadow: 0 2px 8px rgba(15, 143, 158, 0.25);
+}
+
+[data-theme="light"] .postit-btn-submit:hover:not(:disabled) {
+  background: #0b7285;
+  box-shadow: 0 4px 12px rgba(15, 143, 158, 0.35);
+  filter: none;
+}
