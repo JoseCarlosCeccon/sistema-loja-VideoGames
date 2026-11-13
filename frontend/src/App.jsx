@@ -180,13 +180,8 @@ function App() {
 
   useLayoutEffect(() => {
     const existingStyle = document.getElementById(currentDesignStyleId);
-
-    if (themeMode === "dark") {
-      existingStyle?.remove();
-      document.documentElement.setAttribute("data-theme", "dark");
-      window.localStorage.setItem("acao-games-theme-mode", "dark");
-      return;
-    }
+    document.documentElement.setAttribute("data-theme", themeMode);
+    window.localStorage.setItem("acao-games-theme-mode", themeMode);
 
     if (!existingStyle) {
       const style = document.createElement("style");
@@ -196,9 +191,6 @@ function App() {
     } else if (existingStyle.textContent !== currentDesignStyleContent) {
       existingStyle.textContent = currentDesignStyleContent;
     }
-
-    document.documentElement.setAttribute("data-theme", "light");
-    window.localStorage.setItem("acao-games-theme-mode", "light");
   }, [themeMode]);
 
   async function loadDashboard() {
