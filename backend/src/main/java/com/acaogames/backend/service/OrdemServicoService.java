@@ -155,6 +155,7 @@ public class OrdemServicoService {
         ordemServico.setParcelasPrazo(request.getParcelasPrazo() == null ? 5 : request.getParcelasPrazo());
         ordemServico.setDataSaida(request.getDataSaida());
         ordemServico.setObservacoes(request.getObservacoes());
+        ordemServico.setChecklistEntrada(request.getChecklistEntrada());
     }
 
     private Cliente buscarCliente(Long idCliente) {

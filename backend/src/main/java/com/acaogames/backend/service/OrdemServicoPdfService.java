@@ -91,7 +91,7 @@ public class OrdemServicoPdfService {
         params.put("SERVICO_REALIZADO", value(ordemServico.getServicoRealizado()));
         params.put("VALOR_SERVICO", formatCurrency(ordemServico.getValorServico()));
         params.put("GARANTIA", GarantiaPrazo.descricao(ordemServico.getGarantiaDias()));
-        params.put("OBSERVACOES", value(ordemServico.getObservacoes()));
+        params.put("OBSERVACOES", formatarObservacoesComChecklist(ordemServico));
         return params;
     }
 
@@ -128,4 +128,52 @@ public class OrdemServicoPdfService {
     private String value(String value) {
         return value == null || value.trim().isEmpty() ? "Nao informado" : value;
     }
+
+    private String formatarObservacoesComChecklist(OrdemServico ordemServico) {
+        String obs = ordemServico.getObservacoes();
+        String checklistJson = ordemServico.getChecklistEntrada();
+        if (checklistJson == null || checklistJson.trim().isEmpty() || "{}".equals(checklistJson.trim())) {
+            return value(obs);
+        }
+        try {
+            com.fasterxml.jackson.databind.JsonNode root = new com.fasterxml.jackson.databind.ObjectMapper().readTree(checklistJson);
+            StringBuilder sb = new StringBuilder();
+            sb.append("[CHECKLIST DE ENTRADA / RECEPCAO]\n");
+            
+            java.util.List<String> acessorios = new java.util.ArrayList<String>();
+            if (root.has("acessorios") && root.get("acessorios").isArray()) {
+                for (com.fasterxml.jackson.databind.JsonNode n : root.get("acessorios")) {
+                    acessorios.add(n.asText());
+                }
+            }
+            if (root.has("jogoNoLeitor") && !root.get("jogoNoLeitor").asText().trim().isEmpty()) {
+                acessorios.add("Midia no leitor: " + root.get("jogoNoLeitor").asText().trim());
+            }
+            sb.append("• Acessorios: ").append(acessorios.isEmpty() ? "Nenhum informado" : String.join(", ", acessorios)).append("\n");
+
+            java.util.List<String> estado = new java.util.ArrayList<String>();
+            if (root.has("estado") && root.get("estado").isArray()) {
+                for (com.fasterxml.jackson.databind.JsonNode n : root.get("estado")) {
+                    estado.add(n.asText());
+                }
+            }
+            sb.append("• Estado Fisico: ").append(estado.isEmpty() ? "Sem avarias aparentes" : String.join(", ", estado)).append("\n");
+
+            String liga = root.has("aparelhoLiga") ? root.get("aparelhoLiga").asText() : "Nao testado";
+            String video = root.has("daVideo") ? root.get("daVideo").asText() : "Nao testado";
+            sb.append("• Teste Balcao: Liga: ").append(liga).append(" - Video: ").append(video);
+
+            if (root.has("observacoesChecklist") && !root.get("observacoesChecklist").asText().trim().isEmpty()) {
+                sb.append("\n• Obs. Inspecao: ").append(root.get("observacoesChecklist").asText().trim());
+            }
+
+            if (obs != null && !obs.trim().isEmpty()) {
+                sb.append("\n\n[OUTRAS OBSERVACOES]\n").append(obs.trim());
+            }
+            return sb.toString();
+        } catch (Exception ex) {
+            return value(obs);
+        }
+    }
+
 }

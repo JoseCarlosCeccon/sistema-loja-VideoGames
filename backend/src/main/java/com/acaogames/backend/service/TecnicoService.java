@@ -107,7 +107,7 @@ public class TecnicoService {
         m.put("numeroSerie",os.getNumeroSerie());m.put("cor",os.getCor());m.put("dataEntrada",os.getDataEntrada());m.put("dataSaida",os.getDataSaida());
         m.put("status",os.getStatus());m.put("problemaRelatado",os.getProblemaRelatado());m.put("diagnostico",os.getDiagnostico());
         m.put("servicoRealizado",os.getServicoRealizado());m.put("valorServico",os.getValorServico());m.put("valorServicoPrazo",os.getValorServicoPrazo());m.put("parcelasPrazo",os.getParcelasPrazo()==null?5:os.getParcelasPrazo());
-        m.put("observacoes",os.getObservacoes());m.put("dataAtualizacao",os.getDataAtualizacao());
+        m.put("observacoes",os.getObservacoes());m.put("checklistEntrada",os.getChecklistEntrada());m.put("dataAtualizacao",os.getDataAtualizacao());
         try{m.put("versao",Base64.getUrlEncoder().withoutPadding().encodeToString(MessageDigest.getInstance("SHA-256").digest(json.writeValueAsBytes(m))));}
         catch(Exception ex){throw new IllegalStateException("Nao foi possivel identificar a versao da OS.",ex);}
         return m;

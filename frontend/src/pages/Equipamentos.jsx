@@ -7,6 +7,7 @@ import ServiceOrderStatusBadge from "../components/ServiceOrderStatusBadge";
 import SortableHeader from "../components/SortableHeader";
 import WhatsAppModal from "../components/WhatsAppModal";
 import WhatsAppOrderStatus from "../components/WhatsAppOrderStatus";
+import ChecklistEntrada from "../components/ChecklistEntrada";
 import { equipmentTypeIcon } from "../utils/entityIcons";
 import {
   canEditServiceOrder,
@@ -58,7 +59,8 @@ function createEmptyOrderForm() {
     servicoRealizado: "",
     valorServico: "",
     dataSaida: "",
-    observacoes: ""
+    observacoes: "",
+    checklistEntrada: ""
   };
 }
 
@@ -85,7 +87,8 @@ function orderToForm(ordem) {
     servicoRealizado: ordem?.servicoRealizado || "",
     valorServico: ordem?.valorServico ?? "",
     dataSaida: ordem?.dataSaida || "",
-    observacoes: ordem?.observacoes || ""
+    observacoes: ordem?.observacoes || "",
+    checklistEntrada: ordem?.checklistEntrada || ""
   };
 }
 
@@ -112,7 +115,8 @@ function buildOrderPayload(form) {
     servicoRealizado: optionalText(form.servicoRealizado),
     valorServico: form.valorServico === "" ? null : parseMoney(form.valorServico),
     dataSaida: form.dataSaida || null,
-    observacoes: optionalText(form.observacoes)
+    observacoes: optionalText(form.observacoes),
+    checklistEntrada: optionalText(form.checklistEntrada)
   };
 }
 
@@ -889,6 +893,15 @@ function OrderModal({ clientes, equipamentos, statuses, form, mode, selectedOrde
               </div>
             </fieldset>
 
+            {isCreate || mode === "edit" ? (
+              <ChecklistEntrada
+                value={form.checklistEntrada}
+                onChange={(val) => onChange("checklistEntrada", val)}
+              />
+            ) : selectedOrder?.checklistEntrada ? (
+              <ChecklistEntrada value={selectedOrder.checklistEntrada} readOnly />
+            ) : null}
+
             <fieldset className="form-card form-card--wide">
               <legend>Descricao tecnica</legend>
               <div className="form-grid-two">
@@ -982,6 +995,8 @@ function OrderDetailsModal({ ordem, onClose, onEdit, onBudget, onAuthorize, onSe
             <DetailItem label="Servico realizado" value={ordem.servicoRealizado} wide />
             <DetailItem label="Observacoes" value={ordem.observacoes} wide />
           </div>
+
+          <ChecklistEntrada value={ordem.checklistEntrada} readOnly />
 
           <WhatsAppOrderStatus orderId={ordem.idOrdemServico} />
 

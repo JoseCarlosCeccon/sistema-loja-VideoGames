@@ -85,6 +85,7 @@ CREATE TABLE IF NOT EXISTS ordem_servico (
     data_saida DATE,
     garantia_dias INTEGER NOT NULL DEFAULT 0,
     observacoes TEXT,
+    checklist_entrada TEXT,
     data_criacao TIMESTAMP NOT NULL DEFAULT (STRFTIME('%Y-%m-%d %H:%M:%S', 'NOW', 'LOCALTIME')),
     data_atualizacao TIMESTAMP,
     CONSTRAINT fk_os_cliente FOREIGN KEY (id_cliente) REFERENCES cliente(id_cliente) ON UPDATE CASCADE ON DELETE RESTRICT,

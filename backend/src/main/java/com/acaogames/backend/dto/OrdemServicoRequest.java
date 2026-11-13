@@ -29,6 +29,7 @@ public class OrdemServicoRequest {
     private Integer parcelasPrazo;
     private LocalDate dataSaida;
     private String observacoes;
+    private String checklistEntrada;
     private Boolean notificarCliente;
 
     public Long getIdCliente() {
@@ -149,6 +150,14 @@ public class OrdemServicoRequest {
 
     public void setObservacoes(String observacoes) {
         this.observacoes = observacoes;
+    }
+
+    public String getChecklistEntrada() {
+        return checklistEntrada;
+    }
+
+    public void setChecklistEntrada(String checklistEntrada) {
+        this.checklistEntrada = checklistEntrada;
     }
 
     public Boolean getNotificarCliente() {

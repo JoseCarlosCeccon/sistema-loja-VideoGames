@@ -29,6 +29,10 @@ public class OrdemServicoPrazoSchemaMigration {
                 "parcelas_prazo",
                 "ALTER TABLE ordem_servico ADD COLUMN parcelas_prazo INTEGER DEFAULT 5"
         );
+        addColumnIfMissing(
+                "checklist_entrada",
+                "ALTER TABLE ordem_servico ADD COLUMN checklist_entrada TEXT"
+        );
     }
 
     private boolean addColumnIfMissing(String column, String sql) {

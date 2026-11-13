@@ -23,6 +23,7 @@ public class OrdemServico {
     private LocalDate dataSaida;
     private Integer garantiaDias;
     private String observacoes;
+    private String checklistEntrada;
     private LocalDateTime dataCriacao;
     private LocalDateTime dataAtualizacao;
 
@@ -160,6 +161,14 @@ public class OrdemServico {
 
     public void setObservacoes(String observacoes) {
         this.observacoes = observacoes;
+    }
+
+    public String getChecklistEntrada() {
+        return checklistEntrada;
+    }
+
+    public void setChecklistEntrada(String checklistEntrada) {
+        this.checklistEntrada = checklistEntrada;
     }
 
     public LocalDateTime getDataCriacao() {
