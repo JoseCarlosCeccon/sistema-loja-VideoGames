@@ -406,7 +406,6 @@ export default function EstoquePage({ produtos, onProdutosChange, onFeedback }) 
                   <SortableHeader label="Categoria" sortKey="categoria" sort={stockSort} onSort={updateStockSort} />
                   <SortableHeader label="Qtd" sortKey="quantidade" sort={stockSort} onSort={updateStockSort} className="numeric-column" />
                   <SortableHeader label="Mínimo" sortKey="minimo" sort={stockSort} onSort={updateStockSort} className="numeric-column" />
-                  <SortableHeader label="Compra" sortKey="compra" sort={stockSort} onSort={updateStockSort} className="money-column" />
                   <SortableHeader label="À vista" sortKey="vista" sort={stockSort} onSort={updateStockSort} className="money-column" />
                   <SortableHeader label="À prazo" sortKey="prazo" sort={stockSort} onSort={updateStockSort} className="money-column" />
                   <SortableHeader label="Status" sortKey="status" sort={stockSort} onSort={updateStockSort} />
@@ -429,7 +428,6 @@ export default function EstoquePage({ produtos, onProdutosChange, onFeedback }) 
                     <td>{produto.categoria}</td>
                     <td className="numeric-column">{produto.quantidadeEstoque}</td>
                     <td className="numeric-column">{produto.estoqueMinimo}</td>
-                    <td className="money-column">{currencyFormatter.format(parseMoney(produto.valorCompra))}</td>
                     <td className="money-column">{currencyFormatter.format(productCashPrice(produto))}</td>
                     <td className="money-column">{currencyFormatter.format(productTermPrice(produto))}</td>
                     <td>
