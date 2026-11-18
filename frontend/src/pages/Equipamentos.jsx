@@ -58,6 +58,8 @@ function createEmptyOrderForm() {
     diagnostico: "",
     servicoRealizado: "",
     valorServico: "",
+    valorServicoPrazo: "",
+    parcelasPrazo: 5,
     dataSaida: "",
     observacoes: "",
     checklistEntrada: ""
@@ -86,6 +88,8 @@ function orderToForm(ordem) {
     diagnostico: ordem?.diagnostico || "",
     servicoRealizado: ordem?.servicoRealizado || "",
     valorServico: ordem?.valorServico ?? "",
+    valorServicoPrazo: ordem?.valorServicoPrazo ?? "",
+    parcelasPrazo: ordem?.parcelasPrazo ?? 5,
     dataSaida: ordem?.dataSaida || "",
     observacoes: ordem?.observacoes || "",
     checklistEntrada: ordem?.checklistEntrada || ""
@@ -114,6 +118,8 @@ function buildOrderPayload(form) {
     diagnostico: optionalText(form.diagnostico),
     servicoRealizado: optionalText(form.servicoRealizado),
     valorServico: form.valorServico === "" ? null : parseMoney(form.valorServico),
+    valorServicoPrazo: form.valorServicoPrazo === "" || form.valorServicoPrazo == null ? null : parseMoney(form.valorServicoPrazo),
+    parcelasPrazo: form.parcelasPrazo ? Number(form.parcelasPrazo) : 5,
     dataSaida: form.dataSaida || null,
     observacoes: optionalText(form.observacoes),
     checklistEntrada: optionalText(form.checklistEntrada)
@@ -777,11 +783,15 @@ function OrderModal({ clientes, equipamentos, statuses, form, mode, selectedOrde
   const submitLabel = orderSubmitLabel(mode, isEditing);
   const statusOptions = statuses.filter((status) => !["ENTREGUE", "CANCELADO"].includes(status));
   const valueLabel = isBudget
-    ? "Valor previsto"
+    ? "Valor à vista (R$)"
     : isAuthorization
       ? "Valor autorizado"
       : "Valor do servico";
-  const serviceLabel = isAuthorization ? "Servico autorizado" : "Servico realizado";
+  const serviceLabel = isBudget
+    ? "Serviço proposto"
+    : isAuthorization
+      ? "Servico autorizado"
+      : "Servico realizado";
 
   return (
     <div className="modal-backdrop" role="presentation">
@@ -883,6 +893,32 @@ function OrderModal({ clientes, equipamentos, statuses, form, mode, selectedOrde
                     <span>{valueLabel}</span>
                     <input type="number" min="0" step="0.01" required={isBudget} value={form.valorServico} onChange={(event) => onChange("valorServico", event.target.value)} />
                   </label>
+                ) : null}
+                {!isCreate && (isBudget || mode === "edit") ? (
+                  <>
+                    <label className="field">
+                      <span>Valor a prazo (R$)</span>
+                      <input
+                        type="number"
+                        min="0"
+                        step="0.01"
+                        placeholder={form.valorServico || "0.00"}
+                        value={form.valorServicoPrazo}
+                        onChange={(event) => onChange("valorServicoPrazo", event.target.value)}
+                      />
+                    </label>
+                    <label className="field">
+                      <span>Parcelas a prazo</span>
+                      <select
+                        value={form.parcelasPrazo || 5}
+                        onChange={(event) => onChange("parcelasPrazo", Number(event.target.value))}
+                      >
+                        {[1, 2, 3, 4, 5, 6, 7, 8, 9, 10, 11, 12].map((n) => (
+                          <option key={n} value={n}>em até {n}x</option>
+                        ))}
+                      </select>
+                    </label>
+                  </>
                 ) : null}
                 {!isCreate ? (
                   <label className="field">
@@ -989,10 +1025,16 @@ function OrderDetailsModal({ ordem, onClose, onEdit, onBudget, onAuthorize, onSe
             {ordem.dataSaida ? (
               <DetailItem label="Saida" value={formatDate(ordem.dataSaida)} />
             ) : null}
-            <DetailItem label="Valor previsto" value={currencyFormatter.format(parseMoney(ordem.valorServico))} />
+            <DetailItem label="Valor à vista" value={currencyFormatter.format(parseMoney(ordem.valorServico))} />
+            {ordem.valorServicoPrazo ? (
+              <DetailItem
+                label="Valor a prazo"
+                value={`${currencyFormatter.format(parseMoney(ordem.valorServicoPrazo))} (em até ${ordem.parcelasPrazo || 5}x)`}
+              />
+            ) : null}
             <DetailItem label="Problema relatado" value={ordem.problemaRelatado} wide />
             <DetailItem label="Diagnostico" value={ordem.diagnostico} wide />
-            <DetailItem label="Servico realizado" value={ordem.servicoRealizado} wide />
+            <DetailItem label="Servico proposto" value={ordem.servicoRealizado} wide />
             <DetailItem label="Observacoes" value={ordem.observacoes} wide />
           </div>
 
