@@ -75,7 +75,7 @@
                 <box><pen lineWidth="0.5" lineColor="#D6DDE5"/></box>
                 <staticText><reportElement style="label" x="8" y="3" width="100" height="8"/><text><![CDATA[AÇÃO GAMES]]></text></staticText>
                 <staticText><reportElement style="value" x="8" y="12" width="499" height="33"/><textElement><font fontName="SansSerif" size="7" isBold="false"/></textElement><text><![CDATA[R. Prof. Quintiliano de Azevedo, 31 - lj9 - Guandú, Cachoeiro de Itapemirim - ES, 29300-195
-Telefones: (28) 9979-7227 • (35) 3518-3134
+Telefones: (28) 99979-7227 • (35) 3518-3134
 Instagram: @gamesacao]]></text></staticText>
             </frame>
 
