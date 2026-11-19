@@ -1,4 +1,4 @@
-import React, { lazy, startTransition, Suspense, useEffect, useId, useLayoutEffect, useRef, useState } from "react";
+import React, { lazy, startTransition, Suspense, useEffect, useId, useLayoutEffect, useMemo, useRef, useState } from "react";
 import { api, AUTH_REJECTED_EVENT, AUTH_STORAGE_KEY } from "./services/api";
 import LoginPage from "./pages/Login";
 import ServiceOrderStatusBadge from "./components/ServiceOrderStatusBadge";
@@ -80,6 +80,18 @@ const emptyDashboard = {
 
 const marcas = ["Sony", "Microsoft", "Nintendo"];
 const tiposEquipamento = ["Console", "Controle"];
+
+export function isControlEquipment(equipamento) {
+  if (!equipamento) return false;
+  if (typeof equipamento === "string") {
+    const s = equipamento.toLowerCase();
+    return s.includes("controle") || s.includes("dualsense") || s.includes("dualshock") || s.includes("joy-con") || s.includes("gamepad");
+  }
+  const tipo = String(equipamento.tipoEquipamento || "").toLowerCase();
+  const modelo = String(equipamento.modelo || "").toLowerCase();
+  const marca = String(equipamento.marca || "").toLowerCase();
+  return tipo.includes("controle") || modelo.includes("controle") || modelo.includes("dualsense") || modelo.includes("dualshock") || modelo.includes("joy-con") || modelo.includes("gamepad");
+}
 const formasPagamento = [
   { value: "DINHEIRO", label: "Dinheiro" },
   { value: "PIX", label: "Pix" },
@@ -600,7 +612,7 @@ function App() {
     }
   }
 
-  async function handleEntradaSubmit(event, shouldOpenPdf = false) {
+  async function handleEntradaSubmit(event, shouldOpenPdf = false, category = "videogame") {
     event.preventDefault();
     if (clienteMode !== "existente" && findEntradaPhoneDuplicate(clientes, entradaForm.clienteTelefone)) {
       return;
@@ -618,13 +630,13 @@ function App() {
       const ordem = await api.post("/ordens-servico", {
         idCliente: cliente.idCliente,
         idEquipamento: equipamento.idEquipamento,
-        numeroSerie: optionalText(entradaForm.numeroSerie),
+        numeroSerie: category === "controle" ? null : optionalText(entradaForm.numeroSerie),
         cor: optionalText(entradaForm.cor),
         dataEntrada: entradaForm.dataEntrada,
         problemaRelatado: entradaForm.problemaRelatado,
         status: "RECEBIDO",
         observacoes: optionalText(entradaForm.observacoes),
-        checklistEntrada: optionalText(entradaForm.checklistEntrada)
+        checklistEntrada: category === "controle" ? null : optionalText(entradaForm.checklistEntrada)
       });
 
       setCreatedOrder(ordem);
@@ -1096,6 +1108,48 @@ function EntradaModal({
   onClienteModeChange,
   onEquipamentoModeChange
 }) {
+  const [categoryTab, setCategoryTab] = useState("videogame");
+
+  const availableControls = useMemo(() => {
+    const list = (equipamentos || []).filter(isControlEquipment);
+    return list.length ? list : (equipamentos || []);
+  }, [equipamentos]);
+
+  const availableConsoles = useMemo(() => {
+    const list = (equipamentos || []).filter((e) => !isControlEquipment(e));
+    return list.length ? list : (equipamentos || []);
+  }, [equipamentos]);
+
+  function handleCategoryChange(nextCategory) {
+    setCategoryTab(nextCategory);
+    const currentEquip = equipamentos.find((e) => String(e.idEquipamento) === String(form.idEquipamento));
+    if (nextCategory === "controle") {
+      if (equipamentoMode === "novo") {
+        onChange("tipoEquipamento", "Controle");
+      }
+      if (currentEquip && !isControlEquipment(currentEquip)) {
+        const match = availableControls.find((c) => c.marca?.toLowerCase() === currentEquip.marca?.toLowerCase()) || availableControls[0];
+        if (match) {
+          onChange("idEquipamento", match.idEquipamento);
+        } else {
+          onChange("idEquipamento", "");
+        }
+      }
+    } else {
+      if (equipamentoMode === "novo") {
+        onChange("tipoEquipamento", "Console");
+      }
+      if (currentEquip && isControlEquipment(currentEquip)) {
+        const match = availableConsoles.find((c) => c.marca?.toLowerCase() === currentEquip.marca?.toLowerCase()) || availableConsoles[0];
+        if (match) {
+          onChange("idEquipamento", match.idEquipamento);
+        } else {
+          onChange("idEquipamento", "");
+        }
+      }
+    }
+  }
+
   const selectedCliente = clientes.find((cliente) => String(cliente.idCliente) === String(form.idCliente));
   const duplicatePhone = clienteMode !== "existente" && findEntradaPhoneDuplicate(clientes, form.clienteTelefone);
   const selectedEquipamento = equipamentos.find(
@@ -1106,7 +1160,9 @@ function EntradaModal({
     label: `${cliente.nome}${cliente.telefone ? ` - ${cliente.telefone}` : ""}`,
     searchText: [cliente.nome, cliente.telefone, cliente.cpf, cliente.email].filter(Boolean).join(" ")
   }));
-  const equipamentoOptions = equipamentos.map((equipamento) => ({
+
+  const filteredEquipamentos = categoryTab === "controle" ? availableControls : availableConsoles;
+  const equipamentoOptions = filteredEquipamentos.map((equipamento) => ({
     value: equipamento.idEquipamento,
     label: equipamentoLabel(equipamento),
     searchText: [
@@ -1133,7 +1189,28 @@ function EntradaModal({
           </div>
         </header>
 
-        <form id="entrada-form" className="entry-form" onSubmit={(event) => onSubmit(event, false)}>
+        <form id="entrada-form" className="entry-form" onSubmit={(event) => onSubmit(event, false, categoryTab)}>
+          <div className="segmented-control" role="tablist" style={{ width: "100%", marginBottom: "1.25rem" }}>
+            <button
+              type="button"
+              role="tab"
+              aria-selected={categoryTab === "videogame"}
+              className={`segmented-control__item ${categoryTab === "videogame" ? "segmented-control__item--active" : ""}`}
+              onClick={() => handleCategoryChange("videogame")}
+            >
+              Videogame / Console
+            </button>
+            <button
+              type="button"
+              role="tab"
+              aria-selected={categoryTab === "controle"}
+              className={`segmented-control__item ${categoryTab === "controle" ? "segmented-control__item--active" : ""}`}
+              onClick={() => handleCategoryChange("controle")}
+            >
+              Controle
+            </button>
+          </div>
+
           <div className="entry-form__grid">
             <fieldset className="form-card">
               <legend>Cliente</legend>
@@ -1233,18 +1310,18 @@ function EntradaModal({
               {equipamentoMode === "existente" ? (
                 <>
                   <div className="field">
-                    <span>Modelo do equipamento</span>
+                    <span>{categoryTab === "controle" ? "Escolher controle" : "Modelo do equipamento"}</span>
                     <SearchableSelect
                       required
                       value={form.idEquipamento}
                       options={equipamentoOptions}
-                      placeholder="Digite a marca, tipo ou modelo"
-                      emptyMessage="Nenhum equipamento encontrado"
+                      placeholder={categoryTab === "controle" ? "Digite a marca ou modelo do controle" : "Digite a marca, tipo ou modelo"}
+                      emptyMessage={categoryTab === "controle" ? "Nenhum controle encontrado" : "Nenhum equipamento encontrado"}
                       onChange={(value) => onChange("idEquipamento", value)}
                     />
                   </div>
-                  {!equipamentos.length ? (
-                    <p className="form-hint">Nenhum modelo cadastrado. Use a opcao "Novo modelo".</p>
+                  {!filteredEquipamentos.length ? (
+                    <p className="form-hint">{categoryTab === "controle" ? "Nenhum controle cadastrado. Use a opcao \"Novo modelo\"." : "Nenhum modelo cadastrado. Use a opcao \"Novo modelo\"."}</p>
                   ) : null}
                   {selectedEquipamento ? (
                     <div className="selected-card">
@@ -1281,15 +1358,17 @@ function EntradaModal({
 
             <fieldset className="form-card form-card--wide">
               <legend>Dados da entrada</legend>
-              <div className="form-grid-three">
+              <div className={categoryTab === "controle" ? "form-grid-two" : "form-grid-three"}>
                 <label className="field">
                   <span>Data de entrada</span>
                   <input type="date" required value={form.dataEntrada} onChange={(event) => onChange("dataEntrada", event.target.value)} />
                 </label>
-                <label className="field">
-                  <span>Numero de serie</span>
-                  <input value={form.numeroSerie} onChange={(event) => onChange("numeroSerie", event.target.value)} />
-                </label>
+                {categoryTab !== "controle" ? (
+                  <label className="field">
+                    <span>Numero de serie</span>
+                    <input value={form.numeroSerie} onChange={(event) => onChange("numeroSerie", event.target.value)} />
+                  </label>
+                ) : null}
                 <label className="field">
                   <span>Cor</span>
                   <input value={form.cor} onChange={(event) => onChange("cor", event.target.value)} />
@@ -1305,10 +1384,12 @@ function EntradaModal({
               </div>
             </fieldset>
 
-            <ChecklistEntrada
-              value={form.checklistEntrada}
-              onChange={(val) => onChange("checklistEntrada", val)}
-            />
+            {categoryTab !== "controle" ? (
+              <ChecklistEntrada
+                value={form.checklistEntrada}
+                onChange={(val) => onChange("checklistEntrada", val)}
+              />
+            ) : null}
           </div>
 
           {createdOrder ? (
@@ -1334,7 +1415,7 @@ function EntradaModal({
             <button type="submit" className="primary-button" disabled={saving || Boolean(duplicatePhone)}>
               {saving ? "Salvando..." : "Salvar entrada"}
             </button>
-            <button type="button" className="gold-button" disabled={saving || Boolean(duplicatePhone)} onClick={(event) => onSubmit(event, true)}>
+            <button type="button" className="gold-button" disabled={saving || Boolean(duplicatePhone)} onClick={(event) => onSubmit(event, true, categoryTab)}>
               Salvar e gerar PDF
             </button>
           </footer>
