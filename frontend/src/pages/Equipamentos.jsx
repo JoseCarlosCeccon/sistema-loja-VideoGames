@@ -1,4 +1,4 @@
-﻿import React, { useEffect, useState } from "react";
+﻿import React, { useEffect, useMemo, useState } from "react";
 import { api } from "../services/api";
 import searchIcon from "../assets/icons/search.svg";
 import EntityCell from "../components/EntityCell";
@@ -19,6 +19,18 @@ import { nextSort, sortRows } from "../utils/tableSorting";
 
 const marcas = ["Sony", "Microsoft", "Nintendo"];
 const tiposEquipamento = ["Console", "Controle"];
+
+export function isControlEquipment(equipamento) {
+  if (!equipamento) return false;
+  if (typeof equipamento === "string") {
+    const s = equipamento.toLowerCase();
+    return s.includes("controle") || s.includes("dualsense") || s.includes("dualshock") || s.includes("joy-con") || s.includes("gamepad");
+  }
+  const tipo = String(equipamento.tipoEquipamento || "").toLowerCase();
+  const modelo = String(equipamento.modelo || "").toLowerCase();
+  const marca = String(equipamento.marca || "").toLowerCase();
+  return tipo.includes("controle") || modelo.includes("controle") || modelo.includes("dualsense") || modelo.includes("dualshock") || modelo.includes("joy-con") || modelo.includes("gamepad");
+}
 
 const fallbackStatuses = [
   "RECEBIDO",
@@ -336,7 +348,7 @@ export default function EquipamentosPage({
     }));
   }
 
-  async function handleOrderSubmit(event, notifyClient = false) {
+  async function handleOrderSubmit(event, notifyClient = false, category = "videogame") {
     event.preventDefault();
     const formElement = event.currentTarget?.form || event.currentTarget;
     if (formElement?.reportValidity && !formElement.reportValidity()) {
@@ -344,6 +356,10 @@ export default function EquipamentosPage({
     }
 
     const payload = buildOrderPayload(orderForm);
+    if (category === "controle") {
+      payload.numeroSerie = null;
+      payload.checklistEntrada = null;
+    }
     if (orderModalMode === "create") {
       payload.status = "RECEBIDO";
       payload.dataSaida = null;
@@ -793,6 +809,17 @@ function OrderModal({ clientes, equipamentos, statuses, form, mode, selectedOrde
       ? "Servico autorizado"
       : "Servico realizado";
 
+  const detectedCategory = useMemo(() => {
+    const eq = selectedOrder?.equipamento || equipamentos?.find((e) => String(e.idEquipamento) === String(form.idEquipamento));
+    return isControlEquipment(eq) ? "controle" : "videogame";
+  }, [selectedOrder, form.idEquipamento, equipamentos]);
+
+  const [categoryTab, setCategoryTab] = useState(detectedCategory);
+
+  useEffect(() => {
+    setCategoryTab(detectedCategory);
+  }, [detectedCategory]);
+
   return (
     <div className="modal-backdrop" role="presentation">
       <section className="entry-modal entry-modal--client-records" role="dialog" aria-modal="true" aria-labelledby="order-title">
@@ -809,7 +836,28 @@ function OrderModal({ clientes, equipamentos, statuses, form, mode, selectedOrde
           </div>
         </header>
 
-        <form className="entry-form" onSubmit={(event) => onSubmit(event, false)}>
+        <form className="entry-form" onSubmit={(event) => onSubmit(event, false, categoryTab)}>
+          <div className="segmented-control" role="tablist" style={{ width: "100%", marginBottom: "1.25rem" }}>
+            <button
+              type="button"
+              role="tab"
+              aria-selected={categoryTab === "videogame"}
+              className={`segmented-control__item ${categoryTab === "videogame" ? "segmented-control__item--active" : ""}`}
+              onClick={() => setCategoryTab("videogame")}
+            >
+              Videogame / Console
+            </button>
+            <button
+              type="button"
+              role="tab"
+              aria-selected={categoryTab === "controle"}
+              className={`segmented-control__item ${categoryTab === "controle" ? "segmented-control__item--active" : ""}`}
+              onClick={() => setCategoryTab("controle")}
+            >
+              Controle
+            </button>
+          </div>
+
           <div className="entry-form__grid">
             <fieldset className="form-card">
               <legend>Cliente e equipamento</legend>
@@ -837,11 +885,13 @@ function OrderModal({ clientes, equipamentos, statuses, form, mode, selectedOrde
                       ))}
                     </select>
                   </label>
-                  <label className="field">
-                    <span>Numero de serie</span>
-                    <input value={form.numeroSerie} onChange={(event) => onChange("numeroSerie", event.target.value)} />
-                  </label>
-                  <label className="field">
+                  {categoryTab !== "controle" ? (
+                    <label className="field">
+                      <span>Numero de serie</span>
+                      <input value={form.numeroSerie} onChange={(event) => onChange("numeroSerie", event.target.value)} />
+                    </label>
+                  ) : null}
+                  <label className={`field ${categoryTab === "controle" ? "field--wide" : ""}`}>
                     <span>Cor</span>
                     <input value={form.cor} onChange={(event) => onChange("cor", event.target.value)} />
                   </label>
@@ -850,6 +900,9 @@ function OrderModal({ clientes, equipamentos, statuses, form, mode, selectedOrde
                 <div className="selected-card selected-card--stacked">
                   <strong>{selectedOrder?.cliente?.nome || "Cliente nao informado"}</strong>
                   <span>{equipmentLabel(selectedOrder?.equipamento)}</span>
+                  {categoryTab !== "controle" && selectedOrder?.numeroSerie ? (
+                    <span>Série: {selectedOrder.numeroSerie}</span>
+                  ) : null}
                   <span>OS #{formatNumber(selectedOrder?.idOrdemServico)}</span>
                 </div>
               )}
@@ -929,13 +982,15 @@ function OrderModal({ clientes, equipamentos, statuses, form, mode, selectedOrde
               </div>
             </fieldset>
 
-            {isCreate || mode === "edit" ? (
-              <ChecklistEntrada
-                value={form.checklistEntrada}
-                onChange={(val) => onChange("checklistEntrada", val)}
-              />
-            ) : selectedOrder?.checklistEntrada ? (
-              <ChecklistEntrada value={selectedOrder.checklistEntrada} readOnly />
+            {categoryTab !== "controle" ? (
+              isCreate || mode === "edit" ? (
+                <ChecklistEntrada
+                  value={form.checklistEntrada}
+                  onChange={(val) => onChange("checklistEntrada", val)}
+                />
+              ) : selectedOrder?.checklistEntrada ? (
+                <ChecklistEntrada value={selectedOrder.checklistEntrada} readOnly />
+              ) : null
             ) : null}
 
             <fieldset className="form-card form-card--wide">
@@ -974,7 +1029,7 @@ function OrderModal({ clientes, equipamentos, statuses, form, mode, selectedOrde
                   type="button"
                   className="primary-button"
                   disabled={saving}
-                  onClick={(event) => onSubmit(event, true)}
+                  onClick={(event) => onSubmit(event, true, categoryTab)}
                 >
                   {saving && savingAction === "notify" ? "Salvando e avisando..." : "Salvar e avisar cliente"}
                 </button>
@@ -995,6 +1050,7 @@ function OrderDetailsModal({ ordem, onClose, onEdit, onBudget, onAuthorize, onSe
   const finalized = isFinalizedOrder(ordem);
   const editable = canEditOrder(ordem);
   const exitAvailable = canRegisterExit(ordem);
+  const isControl = isControlEquipment(ordem?.equipamento);
 
   return (
     <div className="modal-backdrop" role="presentation">
@@ -1017,7 +1073,7 @@ function OrderDetailsModal({ ordem, onClose, onEdit, onBudget, onAuthorize, onSe
             <DetailItem label="Cliente" value={ordem.cliente?.nome} />
             <DetailItem label="Telefone" value={ordem.cliente?.telefone} />
             <DetailItem label="Equipamento" value={equipmentLabel(ordem.equipamento)} wide />
-            <DetailItem label="Serie" value={ordem.numeroSerie} />
+            {!isControl ? <DetailItem label="Serie" value={ordem.numeroSerie} /> : null}
             <DetailItem label="Cor" value={ordem.cor} />
             <DetailItem label="Status" value={humanizeStatus(ordem.status)} />
             <DetailItem label="Entrada" value={formatDate(ordem.dataEntrada)} />
@@ -1038,7 +1094,9 @@ function OrderDetailsModal({ ordem, onClose, onEdit, onBudget, onAuthorize, onSe
             <DetailItem label="Observacoes" value={ordem.observacoes} wide />
           </div>
 
-          <ChecklistEntrada value={ordem.checklistEntrada} readOnly />
+          {!isControl && ordem.checklistEntrada ? (
+            <ChecklistEntrada value={ordem.checklistEntrada} readOnly />
+          ) : null}
 
           <WhatsAppOrderStatus orderId={ordem.idOrdemServico} />
 
