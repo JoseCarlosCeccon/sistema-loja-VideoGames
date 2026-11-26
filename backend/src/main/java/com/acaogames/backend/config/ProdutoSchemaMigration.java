@@ -52,6 +52,22 @@ public class ProdutoSchemaMigration {
         jdbcTemplate.execute("CREATE INDEX IF NOT EXISTS idx_item_venda_venda ON item_venda(id_venda)");
         jdbcTemplate.execute("CREATE INDEX IF NOT EXISTS idx_item_venda_produto ON item_venda(id_produto)");
         jdbcTemplate.execute("CREATE INDEX IF NOT EXISTS idx_caixa_venda_tipo ON movimento_caixa(id_venda, tipo)");
+
+        jdbcTemplate.execute(
+                "UPDATE movimento_caixa "
+                        + "SET data_movimento = ("
+                        + "    SELECT o.data_saida || ' ' || COALESCE(time(movimento_caixa.data_movimento), '12:00:00') "
+                        + "    FROM ordem_servico o "
+                        + "    WHERE o.id_ordem_servico = movimento_caixa.id_ordem_servico"
+                        + ") "
+                        + "WHERE id_ordem_servico IS NOT NULL "
+                        + "  AND EXISTS ("
+                        + "      SELECT 1 FROM ordem_servico o "
+                        + "      WHERE o.id_ordem_servico = movimento_caixa.id_ordem_servico "
+                        + "        AND o.data_saida IS NOT NULL "
+                        + "        AND DATE(movimento_caixa.data_movimento) != o.data_saida"
+                        + "  )"
+        );
     }
 
     private void initializeDatabase() {

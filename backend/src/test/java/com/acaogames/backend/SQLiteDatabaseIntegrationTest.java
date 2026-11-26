@@ -51,6 +51,31 @@ class SQLiteDatabaseIntegrationTest {
     @Autowired
     private RelatorioService relatorioService;
 
+    @Autowired
+    private com.acaogames.backend.service.OrdemServicoService ordemServicoService;
+
+    @Autowired
+    private com.acaogames.backend.repository.MovimentoCaixaRepository movimentoCaixaRepository;
+
+    @Test
+    void deveRegistrarSaidaComDataAnteriorEAtribuirAoCaixaDoDiaDaSaida() {
+        com.acaogames.backend.dto.RegistrarSaidaRequest request = new com.acaogames.backend.dto.RegistrarSaidaRequest();
+        java.time.LocalDate dataAnterior = java.time.LocalDate.now().minusDays(5);
+        request.setDataSaida(dataAnterior);
+        request.setValorServico(new java.math.BigDecimal("350.00"));
+        request.setFormaPagamento("PIX");
+        request.setServicoRealizado("Limpeza e troca de pasta termica");
+        request.setGarantiaDias(90);
+
+        com.acaogames.backend.model.OrdemServico ordem = ordemServicoService.registrarSaida(2L, request);
+        assertEquals(dataAnterior, ordem.getDataSaida());
+
+        com.acaogames.backend.model.MovimentoCaixa mov = movimentoCaixaRepository.findByOrdemServicoId(2L).orElse(null);
+        assertNotNull(mov);
+        assertEquals(dataAnterior, mov.getDataMovimento().toLocalDate());
+        assertEquals(0, new java.math.BigDecimal("350.00").compareTo(mov.getValor()));
+    }
+
     @Test
     void deveInicializarBancoEPermitirCrud() {
         Integer foreignKeys = jdbcTemplate.queryForObject("PRAGMA foreign_keys", Integer.class);

@@ -51,6 +51,15 @@ public class MovimentoCaixaRepository {
         return movimentos.stream().findFirst();
     }
 
+    public Optional<MovimentoCaixa> findByOrdemServicoId(Long idOrdemServico) {
+        List<MovimentoCaixa> movimentos = jdbcTemplate.query(
+                "SELECT * FROM movimento_caixa WHERE id_ordem_servico = :idOrdemServico",
+                new MapSqlParameterSource("idOrdemServico", idOrdemServico),
+                rowMapper()
+        );
+        return movimentos.stream().findFirst();
+    }
+
     public MovimentoCaixa create(MovimentoCaixa movimento) {
         String sql = "INSERT INTO movimento_caixa(id_usuario, id_venda, id_ordem_servico, tipo, descricao, "
                 + "valor, data_movimento, forma_pagamento, categoria) VALUES(:idUsuario, :idVenda, "

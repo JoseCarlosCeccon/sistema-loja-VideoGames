@@ -18,10 +18,12 @@ import com.acaogames.backend.repository.UsuarioSistemaRepository;
 import java.math.BigDecimal;
 import java.time.LocalDate;
 import java.time.LocalDateTime;
+import java.time.LocalTime;
 import java.util.ArrayList;
 import java.util.Arrays;
 import java.util.HashSet;
 import java.util.List;
+import java.util.Optional;
 import java.util.Set;
 import org.springframework.beans.factory.annotation.Value;
 import org.springframework.stereotype.Service;
@@ -84,8 +86,26 @@ public class OrdemServicoService {
         OrdemServico ordemServico = buscar(idOrdemServico);
         preencherOrdemServico(ordemServico, request);
         OrdemServico salva = ordemServicoRepository.update(ordemServico);
+        sincronizarMovimentoCaixaSeExistente(salva);
         registrarNotificacaoWhatsApp(salva, request);
         return salva;
+    }
+
+    private void sincronizarMovimentoCaixaSeExistente(OrdemServico salva) {
+        if (salva == null || salva.getIdOrdemServico() == null) {
+            return;
+        }
+        Optional<MovimentoCaixa> movimentoExistente = movimentoCaixaRepository.findByOrdemServicoId(salva.getIdOrdemServico());
+        if (movimentoExistente.isPresent()) {
+            MovimentoCaixa mov = movimentoExistente.get();
+            LocalDate dataSaida = salva.getDataSaida() != null ? salva.getDataSaida() : mov.getDataMovimento().toLocalDate();
+            LocalTime hora = mov.getDataMovimento() != null ? mov.getDataMovimento().toLocalTime() : LocalTime.now();
+            mov.setDataMovimento(LocalDateTime.of(dataSaida, hora));
+            if (salva.getValorServico() != null && salva.getValorServico().compareTo(BigDecimal.ZERO) > 0) {
+                mov.setValor(salva.getValorServico());
+            }
+            movimentoCaixaRepository.update(mov);
+        }
     }
 
     private void registrarNotificacaoWhatsApp(OrdemServico salva, OrdemServicoRequest request) {
@@ -186,7 +206,8 @@ public class OrdemServicoService {
         movimento.setTipo("ENTRADA");
         movimento.setDescricao("Pagamento da OS " + ordemServico.getIdOrdemServico());
         movimento.setValor(valorServico);
-        movimento.setDataMovimento(LocalDateTime.now());
+        LocalDate dataSaida = ordemServico.getDataSaida() != null ? ordemServico.getDataSaida() : LocalDate.now();
+        movimento.setDataMovimento(LocalDateTime.of(dataSaida, LocalTime.now()));
         movimento.setFormaPagamento(normalizarFormaPagamentoObrigatoria(formaPagamento));
         movimento.setCategoria("SERVICO");
         movimentoCaixaRepository.create(movimento);
