@@ -354,3 +354,59 @@ test('renderMessage respeita mensagemPersonalizada quando informada', () => {
     assert.match(fallback, /OS #55/);
     assert.match(fallback, /Troca HDMI/);
 });
+
+test('endpoint /send envia exatamente o texto de mensagemPersonalizada ao cliente WhatsApp', async () => {
+    const secret = 'chave-de-teste-super-segura-com-mais-de-32-chars';
+    const sentMessages = [];
+    const customText = 'Olá Jose! Mensagem editada pelo técnico para a OS #268.';
+
+    const app = createWhatsAppApp({
+        env: {
+            WHATSAPP_SECRET: secret,
+            DRY_RUN: 'false',
+            EXPECTED_SENDER: '5528999797227',
+            SEND_TO_CUSTOMERS: 'true'
+        },
+        queueFile: ':memory:',
+        clientFactory: async (state) => {
+            state.connected = true;
+            state.accountOK = true;
+            state.senderPhone = '5528999797227';
+            return {
+                async getNumberId(phone) {
+                    return { _serialized: `${phone}@c.us` };
+                },
+                async sendMessage(jid, text) {
+                    sentMessages.push({ jid, text });
+                    return { id: { _serialized: 'msg-custom-1' } };
+                },
+                async destroy() {}
+            };
+        }
+    });
+
+    await new Promise(resolve => app.server.listen(0, '127.0.0.1', resolve));
+    const port = app.server.address().port;
+
+    try {
+        await app.initClient();
+        const res = await httpJson(port, 'POST', '/send', { 'X-Integration-Key': secret }, {
+            key: 'os-268-custom',
+            type: 'ORCAMENTO',
+            os: 268,
+            cliente: 'Jose Carlos',
+            phone: '(28) 99902-7087',
+            equipamento: 'Sony PlayStation 5',
+            diagnostico: 'Poeira',
+            servico: 'Limpeza',
+            valor: '0,00',
+            mensagemPersonalizada: customText
+        });
+        assert.equal(res.status, 200);
+        assert.equal(res.body.status, 'ENVIADO');
+        assert.equal(sentMessages.length, 1);
+        assert.equal(sentMessages[0].text, customText);
+    } finally {
+        await app.close();
+    }
+});

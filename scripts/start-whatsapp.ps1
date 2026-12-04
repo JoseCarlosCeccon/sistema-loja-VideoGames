@@ -50,7 +50,11 @@ function Stop-WhatsAppPortListener {
 # Encerra instancias anteriores deste watchdog para evitar dois processos disputando a mesma porta.
 try {
     $otherWatchdogs = Get-CimInstance Win32_Process -Filter "Name = 'powershell.exe'" -ErrorAction SilentlyContinue |
-        Where-Object { $_.ProcessId -ne $PID -and $_.CommandLine -like '*start-whatsapp.ps1*' }
+        Where-Object {
+            $_.ProcessId -ne $PID -and
+            $_.CommandLine -like '*-File*start-whatsapp.ps1*' -and
+            $_.CommandLine -notlike '*-Command*'
+        }
     foreach ($proc in $otherWatchdogs) {
         Stop-Process -Id $proc.ProcessId -Force -ErrorAction SilentlyContinue
     }

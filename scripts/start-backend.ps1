@@ -52,7 +52,10 @@ if ($WhatsAppEnabled -and $WhatsAppProvider -notin @('cloud_api', 'meta_cloud', 
     $waScriptRunning = $null
     try {
         $waScriptRunning = Get-CimInstance Win32_Process -Filter "Name = 'powershell.exe'" -ErrorAction SilentlyContinue |
-            Where-Object { $_.CommandLine -like '*start-whatsapp.ps1*' }
+            Where-Object {
+                $_.CommandLine -like '*-File*start-whatsapp.ps1*' -and
+                $_.CommandLine -notlike '*-Command*'
+            }
     } catch {}
     if (-not $waListening -and -not $waScriptRunning) {
         Write-Host "Servico local de WhatsApp nao esta ativo. Iniciando scripts\start-whatsapp.ps1..." -ForegroundColor Cyan

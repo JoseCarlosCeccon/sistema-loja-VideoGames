@@ -335,6 +335,37 @@ class WhatsAppIntegrationTest {
     }
 
     @Test
+    void deveEnviarMensagemPersonalizadaDeOrcamentoQuandoInformada() throws Exception {
+        UsuarioSistema tecnico = garantirUsuario("TECNICO");
+        Cliente cliente = criarCliente("Jose Teste Custom", "(28) 99123-0099");
+        OrdemServico os = criarOs(cliente.getIdCliente(), "Limpeza geral");
+
+        String textoPersonalizado = "Olá Jose! Seu orçamento da OS #" + os.getIdOrdemServico()
+                + " ficou personalizado: limpeza completa + troca de pasta térmica por R$ 199,00 à vista.";
+
+        TecnicoOrcamentoRequest req = new TecnicoOrcamentoRequest();
+        req.setVersao(tecnicoService.buscar(os.getIdOrdemServico()).get("versao").toString());
+        req.setDiagnostico("Poeira interna");
+        req.setServicoRealizado("Limpeza preventiva");
+        req.setValorServico(new BigDecimal("199.00"));
+        req.setNotificarCliente(Boolean.TRUE);
+        req.setMensagemPersonalizada(textoPersonalizado);
+
+        tecnicoService.orcamento(os.getIdOrdemServico(), req, tecnico);
+
+        List<Map<String, Object>> msgs = outbox.listarMensagens(null, os.getIdOrdemServico(), 10);
+        assertEquals(1, msgs.size());
+        assertEquals(textoPersonalizado, msgs.get(0).get("mensagemPreview"));
+
+        int processadas = outbox.processPending();
+        assertEquals(1, processadas);
+        assertEquals(1, RECEIVED_LOCAL_BODIES.size());
+        JsonNode sentJson = json.readTree(RECEIVED_LOCAL_BODIES.get(0));
+        assertEquals(textoPersonalizado, sentJson.path("mensagemPersonalizada").asText());
+        assertEquals("ENVIADO", outbox.listarMensagens(null, os.getIdOrdemServico(), 10).get(0).get("status"));
+    }
+
+    @Test
     void naoDeveBloquearFluxoQuandoWhatsAppFalharERegistraETentaNovamente() throws Exception {
         UsuarioSistema tecnico = garantirUsuario("TECNICO");
         UsuarioSistema admin = garantirUsuario("ADMINISTRADOR");
