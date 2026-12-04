@@ -53,7 +53,14 @@ export function WhatsAppHeaderStatus({ health, loading, onClick, canOpenQueue = 
   );
 }
 
-export function WhatsAppStatusBanner({ health, loading, onRefresh, onOpenQueue }) {
+export function WhatsAppStatusBanner({
+  health,
+  loading,
+  starting = false,
+  onStartApi,
+  onRefresh,
+  onOpenQueue
+}) {
   if (!health || !health.checked || health.isWorking) {
     return null;
   }
@@ -68,12 +75,22 @@ export function WhatsAppStatusBanner({ health, loading, onRefresh, onOpenQueue }
         </div>
       </div>
       <div className="wa-alert-banner__actions">
+        {onStartApi && health.canStartLocal ? (
+          <button
+            type="button"
+            className="wa-alert-banner__btn wa-alert-banner__btn--primary"
+            onClick={onStartApi}
+            disabled={starting || loading}
+          >
+            {starting ? "Iniciando API..." : health.startLabel || "Iniciar API WhatsApp"}
+          </button>
+        ) : null}
         {onRefresh ? (
           <button
             type="button"
             className="wa-alert-banner__btn"
             onClick={onRefresh}
-            disabled={loading}
+            disabled={loading || starting}
           >
             {loading ? "Verificando..." : "Verificar agora"}
           </button>
@@ -81,7 +98,7 @@ export function WhatsAppStatusBanner({ health, loading, onRefresh, onOpenQueue }
         {onOpenQueue ? (
           <button
             type="button"
-            className="wa-alert-banner__btn wa-alert-banner__btn--primary"
+            className={`wa-alert-banner__btn${!(onStartApi && health.canStartLocal) ? " wa-alert-banner__btn--primary" : ""}`}
             onClick={onOpenQueue}
           >
             Ver fila WhatsApp

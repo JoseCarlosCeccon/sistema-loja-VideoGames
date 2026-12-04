@@ -38,6 +38,7 @@ export default function TecnicoPage({user,onLogout,themeMode,onToggleTheme}){
  const [whatsappStatus,setWhatsappStatus]=useState(null);
  const [whatsappStatusError,setWhatsappStatusError]=useState('');
  const [whatsappStatusLoading,setWhatsappStatusLoading]=useState(false);
+ const [startingWhatsAppApi,setStartingWhatsAppApi]=useState(false);
  const [savingAction,setSavingAction]=useState('');
  const requestId=useRef(0), detailRequestId=useRef(0), feedbackRef=useRef(null), searchRef=useRef(null);
  const dirty=selected&&form&&['diagnostico','servicoRealizado','valorServico','valorServicoPrazo','parcelasPrazo','observacoes'].some(k=>String(form[k]??'')!==String(selected[k]??''));
@@ -64,6 +65,19 @@ export default function TecnicoPage({user,onLogout,themeMode,onToggleTheme}){
    if(e?.status===404){setWhatsappStatusError('')}
    else{setWhatsappStatusError(e.message||'Não foi possível verificar o status do WhatsApp.')}
   }finally{if(!silent)setWhatsappStatusLoading(false)}
+ }
+ async function handleStartWhatsAppApi(){
+  if(startingWhatsAppApi)return;
+  setStartingWhatsAppApi(true);setError('');
+  try{
+   const result=await api.post('/tecnico/whatsapp/iniciar',{});
+   if(result?.status){setWhatsappStatus(result.status);setWhatsappStatusError('')}
+   setNotice(result?.message||'Serviço local de WhatsApp iniciado. Aguarde alguns segundos pela conexão.');
+   window.setTimeout(()=>checkWhatsAppStatus(true),4000);
+   window.setTimeout(()=>checkWhatsAppStatus(true),9000);
+   window.setTimeout(()=>checkWhatsAppStatus(true),16000);
+  }catch(e){setError(e.message||'Não foi possível iniciar o serviço local de WhatsApp.')}
+  finally{setStartingWhatsAppApi(false)}
  }
  async function refresh(silent=false){const id=++requestId.current;if(!silent){setLoading(true);setRefreshError('')}try{
   const [os,products]=await Promise.all([api.get('/tecnico/ordens-servico'),api.get('/tecnico/estoque')]);
@@ -139,7 +153,7 @@ export default function TecnicoPage({user,onLogout,themeMode,onToggleTheme}){
  </div>}
  <div className="tm-account"><WhatsAppHeaderStatus health={whatsappHealth} loading={whatsappStatusLoading} onClick={()=>checkWhatsAppStatus(false)}/><button className="tm-theme" onClick={onToggleTheme} aria-label={themeMode==='light'?'Ativar tema escuro':'Ativar tema claro'}>{themeMode==='light'?'☾':'☀'}</button><UserMenu name={technicianName(user.nome||user.login)} profile="Técnico" onLogout={()=>{if(!dirty||window.confirm('Sair e descartar as alterações não salvas?'))onLogout()}}/></div></div>
  <nav className="tm-tabs" aria-label="Área do técnico"><button className={tab==='ordens'?'active':''} onClick={()=>navigate('ordens')} disabled={saving}>Orçamentos</button><button className={tab==='entregues'?'active':''} onClick={()=>navigate('entregues')} disabled={saving}>Entregues</button><button className={tab==='nao-autorizados'?'active':''} onClick={()=>navigate('nao-autorizados')} disabled={saving}>Não autorizados</button><button className={tab==='estoque'?'active':''} onClick={()=>navigate('estoque')} disabled={saving}>Estoque</button></nav></header>
- <main className="tm-main"><WhatsAppStatusBanner health={whatsappHealth} loading={whatsappStatusLoading} onRefresh={()=>checkWhatsAppStatus(false)}/>{refreshError&&<div className="tm-feedback tm-error" role="alert">{refreshError} Nova tentativa automática em até 30 segundos.</div>} {error&&<div className="tm-feedback tm-error" role="alert">{error}{conflict&&<button className="tm-button" onClick={()=>{if(!dirty||window.confirm('Recarregar e descartar os dados digitados?'))openOrder(selected.idOrdemServico)}}>Recarregar OS</button>}</div>}
+ <main className="tm-main"><WhatsAppStatusBanner health={whatsappHealth} loading={whatsappStatusLoading} starting={startingWhatsAppApi} onStartApi={handleStartWhatsAppApi} onRefresh={()=>checkWhatsAppStatus(false)}/>{refreshError&&<div className="tm-feedback tm-error" role="alert">{refreshError} Nova tentativa automática em até 30 segundos.</div>} {error&&<div className="tm-feedback tm-error" role="alert">{error}{conflict&&<button className="tm-button" onClick={()=>{if(!dirty||window.confirm('Recarregar e descartar os dados digitados?'))openOrder(selected.idOrdemServico)}}>Recarregar OS</button>}</div>}
  {notice&&<div className="tm-feedback tm-success" role="status" ref={feedbackRef}>{notice}</div>}
  {loading&&<p className="tm-loading" role="status">Carregando dados do sistema…</p>}
  {!selected&&<>{tab==='ordens'?<><div className="mobile-status-segments" role="group" aria-label="Filtrar ordens por etapa">{groups.map(g=><button key={g.id} className={mobileStatus===g.id?'active':''} aria-pressed={mobileStatus===g.id} onClick={()=>setMobileStatus(g.id)}>{g.label}<span>{g.orders.length}</span></button>)}</div><div className="status-board" aria-label="Ordens de serviço por etapa">{groups.map(g=><StatusColumn key={g.id} group={g} active={mobileStatus===g.id} onOpen={openOrder} disabled={loading||saving}/>)}</div></>:tab==='entregues'?<section className="tm-delivered"><h1>Aparelhos entregues</h1><div className="tm-delivered-list">{deliveredOrders.map(o=><OSCard key={o.idOrdemServico} ordem={o} tone="ready" onOpen={openOrder} disabled={loading||saving} showDeliveryDate/>)}</div>{!loading&&!deliveredOrders.length&&<Empty>Nenhum aparelho entregue encontrado.</Empty>}</section>:tab==='nao-autorizados'?<section className="tm-delivered tm-not-authorized"><h1>Aparelhos não autorizados</h1><div className="tm-delivered-list">{notAuthorizedOrders.map(o=><OSCard key={o.idOrdemServico} ordem={o} tone="not-authorized" onOpen={openOrder} disabled={loading||saving}/>)}</div>{!loading&&!notAuthorizedOrders.length&&<Empty>Nenhum aparelho não autorizado encontrado.</Empty>}</section>:<div className="tm-stock-section"><div className="tm-stock-toolbar"><div className="tm-stock-toolbar-info"><h2>Conferência de Estoque</h2><p>{visibleStock.length} {visibleStock.length===1?'produto encontrado':'produtos encontrados'} {query?`para "${query}"`:'no catálogo'}</p></div><button type="button" className="tm-button tm-primary tm-stock-print-btn" onClick={printStockReport} title="Gerar relatório em PDF para conferência física no estoque" disabled={loading}><Icon name="printer"/>Gerar PDF de Conferência</button></div><div className="tm-stock">{visibleStock.map(p=><article key={p.idProduto} className="tm-stock-item"><span className="tm-stock-icon"><Icon name="box"/></span><div><span className="tm-category">{categoryName(p.categoria)}</span><h2>{p.nome}</h2>{p.descricao&&<p>{p.descricao}</p>}</div><div className={`tm-quantity ${p.quantidadeEstoque<=p.estoqueMinimo?'low':''}`}><strong>{p.quantidadeEstoque}</strong><span>em estoque</span><small>Mínimo: {p.estoqueMinimo}</small></div></article>)}{!loading&&!visibleStock.length&&<Empty>Nenhum produto encontrado.</Empty>}</div></div>}</>}

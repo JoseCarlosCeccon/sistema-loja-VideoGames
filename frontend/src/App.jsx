@@ -163,6 +163,7 @@ function App() {
   const [whatsappStatus, setWhatsappStatus] = useState(null);
   const [whatsappStatusError, setWhatsappStatusError] = useState("");
   const [whatsappStatusLoading, setWhatsappStatusLoading] = useState(false);
+  const [startingWhatsAppApi, setStartingWhatsAppApi] = useState(false);
   const [whatsappModalOpen, setWhatsappModalOpen] = useState(false);
 
   useEffect(() => {
@@ -219,6 +220,34 @@ function App() {
       if (!silent) {
         setWhatsappStatusLoading(false);
       }
+    }
+  }
+
+  async function handleStartWhatsAppApi() {
+    if (!authUser || authUser.perfil === "TECNICO" || startingWhatsAppApi) {
+      return;
+    }
+    setStartingWhatsAppApi(true);
+    try {
+      const result = await api.post("/whatsapp/iniciar", {});
+      if (result?.status) {
+        setWhatsappStatus(result.status);
+        setWhatsappStatusError("");
+      }
+      setFeedback({
+        type: "success",
+        message: result?.message || "Serviço local de WhatsApp iniciado. Aguarde alguns segundos pela conexão."
+      });
+      window.setTimeout(() => refreshWhatsAppStatus(true), 4000);
+      window.setTimeout(() => refreshWhatsAppStatus(true), 9000);
+      window.setTimeout(() => refreshWhatsAppStatus(true), 16000);
+    } catch (error) {
+      setFeedback({
+        type: "error",
+        message: error.message || "Nao foi possivel iniciar o servico local de WhatsApp."
+      });
+    } finally {
+      setStartingWhatsAppApi(false);
     }
   }
 
@@ -911,6 +940,8 @@ function App() {
         <WhatsAppStatusBanner
           health={whatsappHealth}
           loading={whatsappStatusLoading}
+          starting={startingWhatsAppApi}
+          onStartApi={handleStartWhatsAppApi}
           onRefresh={() => refreshWhatsAppStatus(false)}
           onOpenQueue={() => setWhatsappModalOpen(true)}
         />

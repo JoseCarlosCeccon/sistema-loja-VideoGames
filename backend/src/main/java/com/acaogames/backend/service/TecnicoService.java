@@ -63,6 +63,9 @@ public class TecnicoService {
     public Map<String,Object> whatsappStatus(){
         return whatsAppOutbox.statusGeral();
     }
+    public Map<String,Object> iniciarWhatsAppLocal(){
+        return whatsAppOutbox.iniciarServicoLocal();
+    }
     @Transactional
     public Map<String,Object> orcamento(Long id, TecnicoOrcamentoRequest r, UsuarioSistema tecnico){
         OrdemServico os=ordem(id); conferirVersao(os,r.getVersao());

@@ -88,6 +88,8 @@ export function getWhatsAppHealth(statusData, fetchError = "") {
     return {
       checked: true,
       isWorking: false,
+      canStartLocal: true,
+      startLabel: "Iniciar API WhatsApp",
       shortLabel: "WhatsApp fora do ar",
       title: "WhatsApp não está funcionando",
       detail: ps.lastError || "Serviço local de WhatsApp offline. Execute scripts/start-whatsapp.ps1 no computador servidor.",
@@ -99,6 +101,7 @@ export function getWhatsAppHealth(statusData, fetchError = "") {
     return {
       checked: true,
       isWorking: false,
+      canStartLocal: false,
       shortLabel: "WhatsApp: ler QR Code",
       title: "WhatsApp não está funcionando (aguardando QR Code)",
       detail: "Abra a janela 'WhatsApp Acao Games' (scripts/start-whatsapp.ps1) e escaneie o QR Code no celular da loja.",
@@ -110,6 +113,8 @@ export function getWhatsAppHealth(statusData, fetchError = "") {
     return {
       checked: true,
       isWorking: false,
+      canStartLocal: true,
+      startLabel: "Reiniciar API WhatsApp",
       shortLabel: "WhatsApp desconectado",
       title: "WhatsApp não está funcionando",
       detail: ps.lastError || "Sessão do WhatsApp Web desconectada ou bloqueada. Verifique a janela de scripts/start-whatsapp.ps1.",

@@ -16,6 +16,9 @@ import com.fasterxml.jackson.core.type.TypeReference;
 import com.fasterxml.jackson.databind.ObjectMapper;
 import java.math.RoundingMode;
 import java.nio.charset.StandardCharsets;
+import java.nio.file.Files;
+import java.nio.file.Path;
+import java.nio.file.Paths;
 import java.security.MessageDigest;
 import java.util.ArrayList;
 import java.util.Base64;
@@ -23,6 +26,7 @@ import java.util.LinkedHashMap;
 import java.util.List;
 import java.util.Map;
 import java.util.Optional;
+import java.util.concurrent.TimeUnit;
 import java.util.concurrent.locks.ReentrantLock;
 import org.springframework.beans.factory.annotation.Value;
 import org.springframework.boot.CommandLineRunner;
@@ -49,6 +53,8 @@ public class WhatsAppOutbox implements CommandLineRunner {
     private final String provider;
     private final int maxAttempts;
     private final ReentrantLock dispatchLock = new ReentrantLock();
+    private final ReentrantLock startLock = new ReentrantLock();
+    private volatile long lastStartTriggerMs = 0L;
 
     public WhatsAppOutbox(
             JdbcTemplate db,
@@ -416,6 +422,115 @@ public class WhatsAppOutbox implements CommandLineRunner {
         result.put("providerStatus", providerStatus);
         result.put("summary", contagem);
         return result;
+    }
+
+    public Map<String, Object> iniciarServicoLocal() {
+        ensureSchema();
+        if (!enabled) {
+            throw new BadRequestException("A integração WhatsApp está desativada (WHATSAPP_ENABLED=false no .env).");
+        }
+        if (activeSender() != localSender) {
+            throw new BadRequestException("O início manual só se aplica ao serviço local de WhatsApp Web.");
+        }
+
+        WhatsAppProviderStatus current = localSender.status();
+        if (current.isReachable() && current.isReady()) {
+            Map<String, Object> resp = new LinkedHashMap<String, Object>();
+            resp.put("started", Boolean.FALSE);
+            resp.put("alreadyRunning", Boolean.TRUE);
+            resp.put("message", "O serviço local de WhatsApp já está em funcionamento.");
+            resp.put("status", statusGeral());
+            return resp;
+        }
+        if (current.isReachable() && current.isQrPending()) {
+            Map<String, Object> resp = new LinkedHashMap<String, Object>();
+            resp.put("started", Boolean.FALSE);
+            resp.put("alreadyRunning", Boolean.TRUE);
+            resp.put("message", "O serviço já está aberto aguardando a leitura do QR Code na janela 'WhatsApp Acao Games'.");
+            resp.put("status", statusGeral());
+            return resp;
+        }
+
+        startLock.lock();
+        try {
+            long now = System.currentTimeMillis();
+            if (now - lastStartTriggerMs < 5000L) {
+                Map<String, Object> resp = new LinkedHashMap<String, Object>();
+                resp.put("started", Boolean.FALSE);
+                resp.put("alreadyRunning", Boolean.TRUE);
+                resp.put("message", "Inicialização já solicitada há instantes. Aguarde alguns segundos pela conexão.");
+                resp.put("status", statusGeral());
+                return resp;
+            }
+
+            String osName = System.getProperty("os.name", "").toLowerCase();
+            if (!osName.contains("win")) {
+                throw new BadRequestException("Início automático via PowerShell suportado apenas em Windows.");
+            }
+
+            Path scriptPath = resolveLocalStartScript();
+            if (scriptPath == null) {
+                throw new IllegalStateException("Script scripts/start-whatsapp.ps1 não encontrado no computador servidor.");
+            }
+            Path projectRoot = scriptPath.getParent().getParent();
+            Path envFile = projectRoot.resolve("whatsapp-service").resolve(".env");
+            if (!Files.isRegularFile(envFile)) {
+                throw new BadRequestException("Arquivo whatsapp-service/.env não encontrado. Configure antes de iniciar.");
+            }
+
+            ProcessBuilder pb = new ProcessBuilder(
+                    "powershell.exe",
+                    "-NoProfile",
+                    "-ExecutionPolicy", "Bypass",
+                    "-Command",
+                    "Start-Process -FilePath 'powershell.exe' "
+                            + "-ArgumentList @('-NoExit','-ExecutionPolicy','Bypass','-File',$env:WA_SCRIPT_PATH) "
+                            + "-WorkingDirectory $env:WA_WORK_DIR -WindowStyle Normal"
+            );
+            pb.directory(projectRoot.toFile());
+            pb.environment().put("WA_SCRIPT_PATH", scriptPath.toAbsolutePath().toString());
+            pb.environment().put("WA_WORK_DIR", projectRoot.toAbsolutePath().toString());
+            pb.redirectErrorStream(true);
+
+            Process launcher = pb.start();
+            launcher.waitFor(5, TimeUnit.SECONDS);
+            lastStartTriggerMs = System.currentTimeMillis();
+
+            try {
+                Thread.sleep(1500L);
+            } catch (InterruptedException ie) {
+                Thread.currentThread().interrupt();
+            }
+
+            Map<String, Object> resp = new LinkedHashMap<String, Object>();
+            resp.put("started", Boolean.TRUE);
+            resp.put("alreadyRunning", Boolean.FALSE);
+            resp.put("message", "Serviço local de WhatsApp iniciado. Aguarde alguns segundos pela conexão (ou leia o QR Code na janela aberta).");
+            resp.put("status", statusGeral());
+            return resp;
+        } catch (BadRequestException ex) {
+            throw ex;
+        } catch (IllegalStateException ex) {
+            throw ex;
+        } catch (Exception ex) {
+            throw new IllegalStateException("Não foi possível iniciar scripts/start-whatsapp.ps1: " + ex.getMessage(), ex);
+        } finally {
+            startLock.unlock();
+        }
+    }
+
+    private Path resolveLocalStartScript() {
+        Path cwd = Paths.get(System.getProperty("user.dir", ".")).toAbsolutePath().normalize();
+        Path[] candidates = new Path[] {
+                cwd.resolve("scripts").resolve("start-whatsapp.ps1").normalize(),
+                cwd.resolve("..").resolve("scripts").resolve("start-whatsapp.ps1").normalize()
+        };
+        for (Path candidate : candidates) {
+            if (Files.isRegularFile(candidate)) {
+                return candidate;
+            }
+        }
+        return null;
     }
 
     private void dispatchClaimedRow(long id, Map<String, Object> row, WhatsAppSender sender) {

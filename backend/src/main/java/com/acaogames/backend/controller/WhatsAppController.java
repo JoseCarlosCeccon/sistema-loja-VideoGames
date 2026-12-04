@@ -48,4 +48,9 @@ public class WhatsAppController {
         response.put("status", whatsAppOutbox.statusGeral());
         return response;
     }
+
+    @PostMapping("/iniciar")
+    public Map<String, Object> iniciarServicoLocal() {
+        return whatsAppOutbox.iniciarServicoLocal();
+    }
 }

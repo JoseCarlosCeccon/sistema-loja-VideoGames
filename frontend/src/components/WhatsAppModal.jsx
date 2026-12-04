@@ -52,6 +52,7 @@ export default function WhatsAppModal({ open, onClose }) {
   const [loading, setLoading] = useState(false);
   const [retryingId, setRetryingId] = useState(null);
   const [processing, setProcessing] = useState(false);
+  const [startingApi, setStartingApi] = useState(false);
   const [error, setError] = useState("");
   const [feedback, setFeedback] = useState("");
 
@@ -113,8 +114,31 @@ export default function WhatsAppModal({ open, onClose }) {
     }
   }
 
+  async function handleStartApi() {
+    setStartingApi(true);
+    setError("");
+    setFeedback("");
+    try {
+      const result = await api.post("/whatsapp/iniciar", {});
+      setFeedback(result?.message || "Serviço local de WhatsApp iniciado. Aguarde alguns segundos pela conexão.");
+      if (result?.status) {
+        setStatusData(result.status);
+      }
+      await loadAll(statusFilter);
+      window.setTimeout(() => loadAll(statusFilter), 4000);
+      window.setTimeout(() => loadAll(statusFilter), 9000);
+    } catch (err) {
+      setError(err.message || "Não foi possível iniciar o serviço local de WhatsApp.");
+    } finally {
+      setStartingApi(false);
+    }
+  }
+
   const summary = statusData?.summary || {};
   const ps = statusData?.providerStatus || {};
+  const canStartLocalApi = Boolean(
+    statusData?.enabled && statusData?.provider !== "CLOUD_API" && !ps.ready && !ps.qrPending
+  );
 
   return (
     <div className="modal-backdrop" role="presentation" onClick={onClose}>
@@ -165,6 +189,16 @@ export default function WhatsAppModal({ open, onClose }) {
               <button type="button" className="ghost-button" onClick={() => loadAll(statusFilter)} disabled={loading}>
                 {loading ? "Atualizando..." : "Atualizar"}
               </button>
+              {canStartLocalApi ? (
+                <button
+                  type="button"
+                  className="primary-button"
+                  onClick={handleStartApi}
+                  disabled={startingApi || loading}
+                >
+                  {startingApi ? "Iniciando API..." : ps.reachable ? "Reiniciar API WhatsApp" : "Iniciar API WhatsApp"}
+                </button>
+              ) : null}
               <button
                 type="button"
                 className="secondary-button"
