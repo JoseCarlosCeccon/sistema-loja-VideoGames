@@ -1,0 +1,261 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<jasperReport xmlns="http://jasperreports.sourceforge.net/jasperreports"
+              xmlns:xsi="http://www.w3.org/2001/XMLSchema-instance"
+              xsi:schemaLocation="http://jasperreports.sourceforge.net/jasperreports http://jasperreports.sourceforge.net/xsd/jasperreport.xsd"
+              name="conferencia_estoque"
+              pageWidth="595"
+              pageHeight="842"
+              columnWidth="515"
+              leftMargin="40"
+              rightMargin="40"
+              topMargin="25"
+              bottomMargin="25">
+    <property name="net.sf.jasperreports.default.pdf.encoding" value="Cp1252"/>
+    <style name="label" forecolor="#5E6A76" fontName="SansSerif" fontSize="8" isBold="true"/>
+    <style name="value" forecolor="#101820" fontName="SansSerif" fontSize="8"/>
+
+    <parameter name="TITULO" class="java.lang.String"/>
+    <parameter name="DATA_EMISSAO" class="java.lang.String"/>
+    <parameter name="FILTRO" class="java.lang.String"/>
+    <parameter name="TOTAL_ITENS" class="java.lang.String"/>
+    <parameter name="TOTAL_UNIDADES" class="java.lang.String"/>
+    <parameter name="EMISSOR" class="java.lang.String"/>
+
+    <field name="ID_PRODUTO" class="java.lang.String"/>
+    <field name="NOME" class="java.lang.String"/>
+    <field name="CATEGORIA" class="java.lang.String"/>
+    <field name="QTD_ESTOQUE" class="java.lang.String"/>
+    <field name="ESTOQUE_MINIMO" class="java.lang.String"/>
+
+    <title>
+        <band height="86">
+            <rectangle>
+                <reportElement x="0" y="0" width="515" height="46" backcolor="#101820"/>
+                <graphicElement>
+                    <pen lineWidth="0"/>
+                </graphicElement>
+            </rectangle>
+            <rectangle>
+                <reportElement x="0" y="44" width="515" height="2" backcolor="#F1B84A"/>
+                <graphicElement>
+                    <pen lineWidth="0"/>
+                </graphicElement>
+            </rectangle>
+            <staticText>
+                <reportElement x="14" y="6" width="220" height="20" forecolor="#FFFFFF"/>
+                <textElement>
+                    <font fontName="SansSerif" size="15" isBold="true"/>
+                </textElement>
+                <text><![CDATA[Ação Games]]></text>
+            </staticText>
+            <staticText>
+                <reportElement x="14" y="27" width="280" height="13" forecolor="#D9E1EA"/>
+                <textElement>
+                    <font fontName="SansSerif" size="8.5"/>
+                </textElement>
+                <text><![CDATA[Planilha de Conferência Física de Estoque / Inventário]]></text>
+            </staticText>
+            <textField>
+                <reportElement x="295" y="15" width="206" height="15" forecolor="#FFFFFF"/>
+                <textElement textAlignment="Right">
+                    <font fontName="SansSerif" size="8.5"/>
+                </textElement>
+                <textFieldExpression><![CDATA["Emitido em: " + $P{DATA_EMISSAO}]]></textFieldExpression>
+            </textField>
+
+            <frame>
+                <reportElement x="0" y="52" width="515" height="26" backcolor="#F8FAFC"/>
+                <box>
+                    <pen lineWidth="0.5" lineColor="#CBD5E1"/>
+                </box>
+                <textField>
+                    <reportElement style="value" x="8" y="6" width="170" height="14"/>
+                    <textFieldExpression><![CDATA["Responsável: " + $P{EMISSOR}]]></textFieldExpression>
+                </textField>
+                <textField>
+                    <reportElement style="value" x="185" y="6" width="160" height="14"/>
+                    <textFieldExpression><![CDATA["Filtro: " + $P{FILTRO}]]></textFieldExpression>
+                </textField>
+                <textField>
+                    <reportElement style="value" x="350" y="6" width="157" height="14"/>
+                    <textElement textAlignment="Right">
+                        <font isBold="true"/>
+                    </textElement>
+                    <textFieldExpression><![CDATA["Total: " + $P{TOTAL_ITENS} + " itens (" + $P{TOTAL_UNIDADES} + " un.)"]]></textFieldExpression>
+                </textField>
+            </frame>
+        </band>
+    </title>
+
+    <columnHeader>
+        <band height="20">
+            <rectangle>
+                <reportElement x="0" y="0" width="515" height="20" backcolor="#101820"/>
+                <graphicElement>
+                    <pen lineWidth="0"/>
+                </graphicElement>
+            </rectangle>
+            <staticText>
+                <reportElement x="0" y="4" width="35" height="12" forecolor="#FFFFFF"/>
+                <textElement textAlignment="Center">
+                    <font fontName="SansSerif" size="7.5" isBold="true"/>
+                </textElement>
+                <text><![CDATA[CÓD]]></text>
+            </staticText>
+            <staticText>
+                <reportElement x="37" y="4" width="205" height="12" forecolor="#FFFFFF"/>
+                <textElement>
+                    <font fontName="SansSerif" size="7.5" isBold="true"/>
+                </textElement>
+                <text><![CDATA[PRODUTO / ITEM]]></text>
+            </staticText>
+            <staticText>
+                <reportElement x="244" y="4" width="70" height="12" forecolor="#FFFFFF"/>
+                <textElement>
+                    <font fontName="SansSerif" size="7.5" isBold="true"/>
+                </textElement>
+                <text><![CDATA[CATEGORIA]]></text>
+            </staticText>
+            <staticText>
+                <reportElement x="316" y="4" width="45" height="12" forecolor="#FFFFFF"/>
+                <textElement textAlignment="Center">
+                    <font fontName="SansSerif" size="7.5" isBold="true"/>
+                </textElement>
+                <text><![CDATA[SISTEMA]]></text>
+            </staticText>
+            <staticText>
+                <reportElement x="363" y="4" width="38" height="12" forecolor="#FFFFFF"/>
+                <textElement textAlignment="Center">
+                    <font fontName="SansSerif" size="7.5" isBold="true"/>
+                </textElement>
+                <text><![CDATA[MÍN.]]></text>
+            </staticText>
+            <staticText>
+                <reportElement x="403" y="4" width="52" height="12" forecolor="#FFFFFF"/>
+                <textElement textAlignment="Center">
+                    <font fontName="SansSerif" size="7.5" isBold="true"/>
+                </textElement>
+                <text><![CDATA[CONTAGEM]]></text>
+            </staticText>
+            <staticText>
+                <reportElement x="457" y="4" width="58" height="12" forecolor="#FFFFFF"/>
+                <textElement textAlignment="Center">
+                    <font fontName="SansSerif" size="7.5" isBold="true"/>
+                </textElement>
+                <text><![CDATA[OBS / VISTO]]></text>
+            </staticText>
+        </band>
+    </columnHeader>
+
+    <detail>
+        <band height="20">
+            <textField>
+                <reportElement style="value" x="0" y="3" width="35" height="14"/>
+                <textElement textAlignment="Center">
+                    <font size="7.5"/>
+                </textElement>
+                <textFieldExpression><![CDATA[$F{ID_PRODUTO}]]></textFieldExpression>
+            </textField>
+            <textField textAdjust="ScaleFont">
+                <reportElement style="value" x="37" y="3" width="205" height="14"/>
+                <textElement>
+                    <font size="8" isBold="true"/>
+                </textElement>
+                <textFieldExpression><![CDATA[$F{NOME}]]></textFieldExpression>
+            </textField>
+            <textField textAdjust="ScaleFont">
+                <reportElement style="value" x="244" y="3" width="70" height="14"/>
+                <textElement>
+                    <font size="7.5"/>
+                </textElement>
+                <textFieldExpression><![CDATA[$F{CATEGORIA}]]></textFieldExpression>
+            </textField>
+            <textField>
+                <reportElement style="value" x="316" y="3" width="45" height="14"/>
+                <textElement textAlignment="Center">
+                    <font size="8.5" isBold="true"/>
+                </textElement>
+                <textFieldExpression><![CDATA[$F{QTD_ESTOQUE}]]></textFieldExpression>
+            </textField>
+            <textField>
+                <reportElement style="value" x="363" y="3" width="38" height="14"/>
+                <textElement textAlignment="Center">
+                    <font size="7.5"/>
+                </textElement>
+                <textFieldExpression><![CDATA[$F{ESTOQUE_MINIMO}]]></textFieldExpression>
+            </textField>
+
+            <!-- Campo retangular para anotação da contagem física -->
+            <rectangle>
+                <reportElement x="410" y="2" width="38" height="15"/>
+                <graphicElement>
+                    <pen lineWidth="0.75" lineColor="#64748B"/>
+                </graphicElement>
+            </rectangle>
+
+            <!-- Linha para observação / visto manual -->
+            <line>
+                <reportElement x="460" y="14" width="52" height="1" forecolor="#CBD5E1"/>
+                <graphicElement>
+                    <pen lineWidth="0.5" lineStyle="Dashed"/>
+                </graphicElement>
+            </line>
+
+            <!-- Linha divisória de linha -->
+            <line>
+                <reportElement x="0" y="19" width="515" height="1" forecolor="#E2E8F0"/>
+                <graphicElement>
+                    <pen lineWidth="0.5"/>
+                </graphicElement>
+            </line>
+        </band>
+    </detail>
+
+    <pageFooter>
+        <band height="18">
+            <line>
+                <reportElement x="0" y="2" width="515" height="1" forecolor="#CBD5E1"/>
+                <graphicElement>
+                    <pen lineWidth="0.5"/>
+                </graphicElement>
+            </line>
+            <staticText>
+                <reportElement style="label" x="0" y="5" width="300" height="12"/>
+                <textElement>
+                    <font size="7"/>
+                </textElement>
+                <text><![CDATA[Ação Games · Planilha para Conferência Física de Estoque]]></text>
+            </staticText>
+            <textField>
+                <reportElement style="value" x="365" y="5" width="150" height="12"/>
+                <textElement textAlignment="Right">
+                    <font size="7"/>
+                </textElement>
+                <textFieldExpression><![CDATA["Página " + $V{PAGE_NUMBER}]]></textFieldExpression>
+            </textField>
+        </band>
+    </pageFooter>
+
+    <summary>
+        <band height="62">
+            <frame>
+                <reportElement x="0" y="10" width="515" height="48" backcolor="#F8FAFC"/>
+                <box>
+                    <pen lineWidth="0.5" lineColor="#CBD5E1"/>
+                </box>
+                <staticText>
+                    <reportElement style="label" x="10" y="6" width="495" height="12"/>
+                    <text><![CDATA[TERMO DE CONFERÊNCIA FÍSICA DE ESTOQUE]]></text>
+                </staticText>
+                <staticText>
+                    <reportElement style="value" x="10" y="24" width="310" height="14"/>
+                    <text><![CDATA[Conferido por: _________________________________________]]></text>
+                </staticText>
+                <staticText>
+                    <reportElement style="value" x="330" y="24" width="175" height="14"/>
+                    <text><![CDATA[Data: _____ / _____ / 202___]]></text>
+                </staticText>
+            </frame>
+        </band>
+    </summary>
+</jasperReport>

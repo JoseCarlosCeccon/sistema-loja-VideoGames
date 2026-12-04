@@ -19,8 +19,10 @@ public class TecnicoService {
     private final ProdutoRepository produtos;
     private final JdbcTemplate db;
     private final ObjectMapper json;
-    public TecnicoService(OrdemServicoRepository ordens, ProdutoRepository produtos, JdbcTemplate db, ObjectMapper json){
-        this.ordens=ordens;this.produtos=produtos;this.db=db;this.json=json;
+    private final EstoquePdfService estoquePdfService;
+
+    public TecnicoService(OrdemServicoRepository ordens, ProdutoRepository produtos, JdbcTemplate db, ObjectMapper json, EstoquePdfService estoquePdfService){
+        this.ordens=ordens;this.produtos=produtos;this.db=db;this.json=json;this.estoquePdfService=estoquePdfService;
     }
     public List<Map<String,Object>> listar(){return ordens.findAll().stream().map(this::resposta).collect(Collectors.toList());}
     public Map<String,Object> buscar(Long id){return resposta(ordem(id));}
@@ -29,6 +31,19 @@ public class TecnicoService {
         m.put("categoria",p.getCategoria());m.put("descricao",p.getDescricao());m.put("quantidadeEstoque",p.getQuantidadeEstoque());
         m.put("estoqueMinimo",p.getEstoqueMinimo());return m;
     }).collect(Collectors.toList());}
+    public byte[] relatorioEstoquePdf(String busca, String responsavel){
+        List<Map<String,Object>> itens = estoque();
+        if(busca != null && !busca.trim().isEmpty()){
+            String termo = busca.trim().toLowerCase();
+            itens = itens.stream().filter(p->{
+                String nome = p.get("nome") != null ? p.get("nome").toString().toLowerCase() : "";
+                String cat = p.get("categoria") != null ? p.get("categoria").toString().toLowerCase() : "";
+                String desc = p.get("descricao") != null ? p.get("descricao").toString().toLowerCase() : "";
+                return nome.contains(termo) || cat.contains(termo) || desc.contains(termo);
+            }).collect(Collectors.toList());
+        }
+        return estoquePdfService.gerarPdf(itens, busca, responsavel);
+    }
     public List<Map<String,Object>> historico(Long id){
         ordem(id);
         List<Map<String,Object>> rows = db.queryForList(
@@ -44,6 +59,9 @@ public class TecnicoService {
     public List<Map<String,Object>> whatsappResumo(Long id){
         ordem(id);
         return whatsAppOutbox.listarResumoTecnicoPorOs(id);
+    }
+    public Map<String,Object> whatsappStatus(){
+        return whatsAppOutbox.statusGeral();
     }
     @Transactional
     public Map<String,Object> orcamento(Long id, TecnicoOrcamentoRequest r, UsuarioSistema tecnico){

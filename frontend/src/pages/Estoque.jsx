@@ -1,6 +1,7 @@
 import React, { useEffect, useState } from "react";
 import { api } from "../services/api";
 import searchIcon from "../assets/icons/search.svg";
+import fileTextIcon from "../assets/icons/file-text.svg";
 import EntityCell from "../components/EntityCell";
 import RowActions from "../components/RowActions";
 import SortableHeader from "../components/SortableHeader";
@@ -353,6 +354,11 @@ export default function EstoquePage({ produtos, onProdutosChange, onFeedback }) 
     }
   }
 
+  function handlePrintStockPdf() {
+    const url = api.fileUrl(`/produtos/conferencia/pdf${search ? `?busca=${encodeURIComponent(search)}` : ""}`);
+    window.open(url, "_blank", "noopener,noreferrer");
+  }
+
   return (
     <section className="management-page estoque-page" aria-labelledby="estoque-title">
       <div className="management-hero">
@@ -361,9 +367,21 @@ export default function EstoquePage({ produtos, onProdutosChange, onFeedback }) 
           <h1 id="estoque-title">Estoque</h1>
           <p>Visualize, cadastre, edite e remova produtos da Acao Games.</p>
         </div>
-        <button type="button" className="primary-button management-hero__button" onClick={openProductCreateModal}>
-          Novo Produto
-        </button>
+        <div style={{ display: "flex", gap: "10px", flexWrap: "wrap", alignItems: "center" }}>
+          <button
+            type="button"
+            className="secondary-button"
+            onClick={handlePrintStockPdf}
+            title="Gerar relatório em PDF para conferência física no estoque"
+            style={{ display: "inline-flex", alignItems: "center", gap: "8px", fontWeight: "600" }}
+          >
+            <SvgIcon src={fileTextIcon} size={16} />
+            Gerar PDF de Conferência
+          </button>
+          <button type="button" className="primary-button management-hero__button" onClick={openProductCreateModal}>
+            Novo Produto
+          </button>
+        </div>
       </div>
 
       <section className="client-toolbar estoque-toolbar" aria-label="Busca e resumo de estoque">

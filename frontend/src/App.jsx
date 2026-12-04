@@ -4,9 +4,12 @@ import LoginPage from "./pages/Login";
 import ServiceOrderStatusBadge from "./components/ServiceOrderStatusBadge";
 import UserMenu from "./components/UserMenu";
 import ChecklistEntrada from "./components/ChecklistEntrada";
+import WhatsAppModal from "./components/WhatsAppModal";
+import { WhatsAppHeaderStatus, WhatsAppStatusBanner } from "./components/WhatsAppStatusBanner";
 import { formatCpf, formatPhone } from "./utils/masks";
 import { canRegisterServiceOrderExit } from "./utils/serviceOrderStatus";
 import { isStandaloneSection, resolveMenuSection } from "./utils/navigation";
+import { getWhatsAppHealth } from "./utils/whatsapp";
 import currentDesignCss from "./current-design.css?raw";
 import fundoPersonagensUrl from "./assets/images/FUNDO DE PERSONAGENS.jpg";
 import logoAcaoGames from "./assets/images/logo-acao-games.png";
@@ -157,6 +160,10 @@ function App() {
   const [savingVenda, setSavingVenda] = useState(false);
   const [savingVendaProduct, setSavingVendaProduct] = useState(false);
   const [createdOrder, setCreatedOrder] = useState(null);
+  const [whatsappStatus, setWhatsappStatus] = useState(null);
+  const [whatsappStatusError, setWhatsappStatusError] = useState("");
+  const [whatsappStatusLoading, setWhatsappStatusLoading] = useState(false);
+  const [whatsappModalOpen, setWhatsappModalOpen] = useState(false);
 
   useEffect(() => {
     function handleAuthRejected(event) {
@@ -173,6 +180,9 @@ function App() {
       setSaidaModalOpen(false);
       setVendaModalOpen(false);
       setVendaProductFormOpen(false);
+      setWhatsappModalOpen(false);
+      setWhatsappStatus(null);
+      setWhatsappStatusError("");
       startTransition(() => {
         setActiveSection("dashboard");
       });
@@ -189,6 +199,47 @@ function App() {
     }
 
     setLoading(false);
+  }, [authUser]);
+
+  async function refreshWhatsAppStatus(silent = true) {
+    if (!authUser || authUser.perfil === "TECNICO") {
+      return;
+    }
+    if (!silent) {
+      setWhatsappStatusLoading(true);
+    }
+    try {
+      const data = await api.get("/whatsapp/status");
+      setWhatsappStatus(data || null);
+      setWhatsappStatusError("");
+    } catch (error) {
+      setWhatsappStatus(null);
+      setWhatsappStatusError(error.message || "Nao foi possivel consultar o status do WhatsApp.");
+    } finally {
+      if (!silent) {
+        setWhatsappStatusLoading(false);
+      }
+    }
+  }
+
+  useEffect(() => {
+    if (!authUser || authUser.perfil === "TECNICO") {
+      setWhatsappStatus(null);
+      setWhatsappStatusError("");
+      return undefined;
+    }
+
+    refreshWhatsAppStatus(true);
+    const timer = window.setInterval(() => {
+      refreshWhatsAppStatus(true);
+    }, 20000);
+    const onFocus = () => refreshWhatsAppStatus(true);
+    window.addEventListener("focus", onFocus);
+
+    return () => {
+      window.clearInterval(timer);
+      window.removeEventListener("focus", onFocus);
+    };
   }, [authUser]);
 
   useLayoutEffect(() => {
@@ -261,6 +312,9 @@ function App() {
     setAuthUser(null);
     setAuthNotice("");
     setFeedback(null);
+    setWhatsappModalOpen(false);
+    setWhatsappStatus(null);
+    setWhatsappStatusError("");
     startTransition(() => {
       setActiveSection("dashboard");
     });
@@ -791,6 +845,10 @@ function App() {
   const oldestReadyDate = findOldestReadyDate(ordens);
   const monitoredProducts = Number(dashboard.produtosCadastrados || produtos.length || 0);
   const isStandalonePage = isStandaloneSection(activeSection);
+  const whatsappHealth = useMemo(
+    () => getWhatsAppHealth(whatsappStatus, whatsappStatusError),
+    [whatsappStatus, whatsappStatusError]
+  );
 
   if (!authUser) {
     return <LoginPage message={authNotice} onAuthenticated={handleAuthenticated} />;
@@ -825,6 +883,12 @@ function App() {
         </nav>
 
         <div className="header-actions">
+          <WhatsAppHeaderStatus
+            health={whatsappHealth}
+            loading={whatsappStatusLoading}
+            canOpenQueue
+            onClick={() => setWhatsappModalOpen(true)}
+          />
           <button
             type="button"
             className="header-link theme-toggle-button"
@@ -844,6 +908,13 @@ function App() {
       </header>
 
       <main className="main-content">
+        <WhatsAppStatusBanner
+          health={whatsappHealth}
+          loading={whatsappStatusLoading}
+          onRefresh={() => refreshWhatsAppStatus(false)}
+          onOpenQueue={() => setWhatsappModalOpen(true)}
+        />
+
         {feedback ? (
           <div className={`feedback feedback--${feedback.type}`}>
             {feedback.message}
@@ -1080,6 +1151,14 @@ function App() {
           onProductSubmit={handleVendaProductSubmit}
         />
       ) : null}
+
+      <WhatsAppModal
+        open={whatsappModalOpen}
+        onClose={() => {
+          setWhatsappModalOpen(false);
+          refreshWhatsAppStatus(true);
+        }}
+      />
     </div>
   );
 }

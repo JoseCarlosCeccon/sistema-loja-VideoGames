@@ -249,3 +249,84 @@ test('servidor HTTP exige chave, suporta dry-run e evita duplicacao no /send', a
         await app.close();
     }
 });
+
+test('reconecta automaticamente quando aba do WhatsApp Web perde o frame (detached Frame)', async () => {
+    const secret = 'chave-de-teste-super-segura-com-mais-de-32-chars';
+    let initCount = 0;
+    let destroyCount = 0;
+    const sentMessages = [];
+
+    const app = createWhatsAppApp({
+        env: {
+            WHATSAPP_SECRET: secret,
+            DRY_RUN: 'false',
+            EXPECTED_SENDER: '5528999797227',
+            SEND_TO_CUSTOMERS: 'true'
+        },
+        queueFile: ':memory:',
+        reconnectWaitMs: 2000,
+        clientFactory: async (state) => {
+            initCount += 1;
+            const currentInstance = initCount;
+            state.connected = true;
+            state.accountOK = true;
+            state.senderPhone = '5528999797227';
+            return {
+                async getState() {
+                    if (currentInstance === 2) {
+                        throw new Error("Attempted to use detached Frame 'FRAME_SLEEP'");
+                    }
+                    return 'CONNECTED';
+                },
+                async getNumberId(phone) {
+                    if (currentInstance === 1) {
+                        throw new Error("Attempted to use detached Frame 'EC1952D7D4883D073E70C882906C6E30'.");
+                    }
+                    return { _serialized: `${phone}@c.us` };
+                },
+                async sendMessage(jid, text) {
+                    sentMessages.push({ jid, text, instance: currentInstance });
+                    return { id: { _serialized: `msg-${sentMessages.length}` } };
+                },
+                async destroy() {
+                    destroyCount += 1;
+                }
+            };
+        }
+    });
+
+    await new Promise(resolve => app.server.listen(0, '127.0.0.1', resolve));
+    const port = app.server.address().port;
+
+    try {
+        await app.initClient();
+        assert.equal(initCount, 1);
+
+        const sendRes = await httpJson(port, 'POST', '/send', { 'X-Integration-Key': secret }, {
+            key: 'os-250-orcamento',
+            type: 'ORCAMENTO',
+            os: 250,
+            cliente: 'Michele Barbosa Leitão',
+            phone: '(28) 99919-6921',
+            equipamento: 'Sony PlayStation 3 Super Slim',
+            diagnostico: 'Botão Quebrado',
+            servico: 'Troca do botão Power',
+            valor: '279,00'
+        });
+
+        assert.equal(sendRes.status, 200);
+        assert.equal(sendRes.body.status, 'ENVIADO');
+        assert.equal(initCount, 2);
+        assert.equal(destroyCount, 1);
+        assert.equal(sentMessages.length, 1);
+        assert.equal(sentMessages[0].instance, 2);
+
+        // Healthcheck proativo tambem detecta frame desconectado apos suspensao
+        await app.checkClientHealth({ forceProbe: true });
+        assert.equal(initCount, 3);
+        assert.equal(destroyCount, 2);
+        assert.equal(app.state.connected, true);
+    } finally {
+        await app.close();
+    }
+});

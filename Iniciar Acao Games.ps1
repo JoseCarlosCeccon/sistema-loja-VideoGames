@@ -1,5 +1,10 @@
 $ErrorActionPreference = "Stop"
 
+$env:PATH = [System.Environment]::GetEnvironmentVariable("Path","Machine") + ";" + [System.Environment]::GetEnvironmentVariable("Path","User")
+if (-not $env:JAVA_HOME) {
+    $env:JAVA_HOME = [System.Environment]::GetEnvironmentVariable("JAVA_HOME","Machine")
+}
+
 $Root = Split-Path -Parent $MyInvocation.MyCommand.Path
 $BackendScript = Join-Path $Root "scripts\start-backend.ps1"
 $FrontendScript = Join-Path $Root "scripts\start-frontend.ps1"
@@ -33,9 +38,13 @@ $WhatsAppEnv = Join-Path $Root "whatsapp-service\.env"
 $WhatsAppScript = Join-Path $Root "scripts\start-whatsapp.ps1"
 $WhatsAppEnabled = $false
 $WhatsAppProvider = "local_web"
+$WhatsAppPort = 3001
 if (Test-Path -LiteralPath $WhatsAppEnv) {
     foreach ($line in Get-Content -LiteralPath $WhatsAppEnv) {
         $t = $line.Trim()
+        if ($t -match '^PORT=(\d+)$') {
+            $WhatsAppPort = [int]$Matches[1]
+        }
         if ($t -match '^WHATSAPP_ENABLED=(.*)$' -and $Matches[1].Trim().ToLowerInvariant() -eq 'true') {
             $WhatsAppEnabled = $true
         }
@@ -44,12 +53,14 @@ if (Test-Path -LiteralPath $WhatsAppEnv) {
         }
     }
 }
-if ($WhatsAppEnabled -and $WhatsAppProvider -ne 'cloud_api' -and (Test-Path -LiteralPath $WhatsAppScript)) {
+$ShouldStartLocalWhatsApp = $WhatsAppEnabled -and ($WhatsAppProvider -notin @('cloud_api', 'meta_cloud', 'oficial'))
+if ($ShouldStartLocalWhatsApp -and (Test-Path -LiteralPath $WhatsAppScript)) {
     Write-Host "Iniciando servico local de WhatsApp..." -ForegroundColor Cyan
     Start-Process -FilePath powershell.exe `
         -ArgumentList "-NoExit -ExecutionPolicy Bypass -File `"$WhatsAppScript`"" `
         -WorkingDirectory $Root `
         -WindowStyle Normal
+    Start-Sleep -Seconds 1
 }
 
 # Reiniciar pelo atalho deve carregar o JAR e a configuracao atuais.
@@ -64,6 +75,17 @@ Start-Process -FilePath powershell.exe `
     -WorkingDirectory $Root `
     -WindowStyle Normal
 
-Write-Host "Abrindo navegador em $AppUrl..." -ForegroundColor Cyan
+Write-Host "Aguardando servicos iniciarem..." -ForegroundColor Cyan
 Start-Sleep -Seconds 8
+
+if ($ShouldStartLocalWhatsApp) {
+    if (Test-Port -Port $WhatsAppPort) {
+        Write-Host "Servico local de WhatsApp respondendo na porta $WhatsAppPort." -ForegroundColor Green
+    } else {
+        Write-Host "AVISO: Servico local de WhatsApp NAO esta respondendo na porta $WhatsAppPort!" -ForegroundColor Red
+        Write-Host "Verifique a janela 'WhatsApp Acao Games' para conferir o erro ou ler o QR Code." -ForegroundColor Yellow
+    }
+}
+
+Write-Host "Abrindo navegador em $AppUrl..." -ForegroundColor Cyan
 Start-Process $AppUrl

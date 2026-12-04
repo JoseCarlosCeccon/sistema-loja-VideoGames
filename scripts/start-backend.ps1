@@ -1,5 +1,10 @@
 $ErrorActionPreference = "Stop"
 
+$env:PATH = [System.Environment]::GetEnvironmentVariable("Path","Machine") + ";" + [System.Environment]::GetEnvironmentVariable("Path","User")
+if (-not $env:JAVA_HOME) {
+    $env:JAVA_HOME = [System.Environment]::GetEnvironmentVariable("JAVA_HOME","Machine")
+}
+
 $Root = Split-Path -Parent (Split-Path -Parent $MyInvocation.MyCommand.Path)
 $BackendDir = Join-Path $Root "backend"
 $MavenWrapper = Join-Path $BackendDir "mvnw.cmd"
@@ -19,11 +24,15 @@ if ($Port8080Proc) {
 
 Set-Location $BackendDir
 $WhatsAppEnv = Join-Path $Root 'whatsapp-service/.env'
+$WhatsAppPort = 3001
 if (Test-Path -LiteralPath $WhatsAppEnv) {
     foreach ($line in Get-Content -LiteralPath $WhatsAppEnv) {
         $trimmed = $line.Trim()
         if ($trimmed -eq '' -or $trimmed.StartsWith('#')) {
             continue
+        }
+        if ($trimmed -match '^PORT=(\d+)$') {
+            $WhatsAppPort = [int]$Matches[1]
         }
         if ($trimmed -match '^(WHATSAPP_[A-Z0-9_]+)=(.*)$') {
             $value = $Matches[2].Trim()
@@ -34,11 +43,40 @@ if (Test-Path -LiteralPath $WhatsAppEnv) {
         }
     }
 }
+
+$WhatsAppScript = Join-Path $Root 'scripts\start-whatsapp.ps1'
+$WhatsAppEnabled = ($env:WHATSAPP_ENABLED -and $env:WHATSAPP_ENABLED.Trim().ToLowerInvariant() -eq 'true')
+$WhatsAppProvider = if ($env:WHATSAPP_PROVIDER) { $env:WHATSAPP_PROVIDER.Trim().ToLowerInvariant() } else { 'local_web' }
+if ($WhatsAppEnabled -and $WhatsAppProvider -notin @('cloud_api', 'meta_cloud', 'oficial') -and (Test-Path -LiteralPath $WhatsAppScript)) {
+    $waListening = Get-NetTCPConnection -LocalPort $WhatsAppPort -State Listen -ErrorAction SilentlyContinue
+    $waScriptRunning = $null
+    try {
+        $waScriptRunning = Get-CimInstance Win32_Process -Filter "Name = 'powershell.exe'" -ErrorAction SilentlyContinue |
+            Where-Object { $_.CommandLine -like '*start-whatsapp.ps1*' }
+    } catch {}
+    if (-not $waListening -and -not $waScriptRunning) {
+        Write-Host "Servico local de WhatsApp nao esta ativo. Iniciando scripts\start-whatsapp.ps1..." -ForegroundColor Cyan
+        Start-Process -FilePath powershell.exe `
+            -ArgumentList "-NoExit -ExecutionPolicy Bypass -File `"$WhatsAppScript`"" `
+            -WorkingDirectory $Root `
+            -WindowStyle Normal
+    }
+}
+
 Write-Host "Backend Acao Games" -ForegroundColor Cyan
+
+$JavaCmd = "java"
+if (-not (Get-Command java -ErrorAction SilentlyContinue)) {
+    if ($env:JAVA_HOME -and (Test-Path (Join-Path $env:JAVA_HOME "bin\java.exe"))) {
+        $JavaCmd = Join-Path $env:JAVA_HOME "bin\java.exe"
+    } elseif (Test-Path "C:\Program Files\Eclipse Adoptium\jdk-17.0.21.10002-hotspot\bin\java.exe") {
+        $JavaCmd = "C:\Program Files\Eclipse Adoptium\jdk-17.0.21.10002-hotspot\bin\java.exe"
+    }
+}
 
 if (Test-Path $BackendJar) {
     Write-Host "Iniciando pelo JAR..." -ForegroundColor Green
-    java -jar $BackendJar
+    & $JavaCmd -jar $BackendJar
     exit $LASTEXITCODE
 }
 

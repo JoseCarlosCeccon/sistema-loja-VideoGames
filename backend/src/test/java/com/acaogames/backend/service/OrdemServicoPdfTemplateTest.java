@@ -29,7 +29,8 @@ class OrdemServicoPdfTemplateTest {
     void deveCompilarTemplatesJasperDeEntradaESaida() throws Exception {
         String[] templates = {
             "reports/ordem-servico-entrada.jrxml",
-            "reports/ordem-servico-saida.jrxml"
+            "reports/ordem-servico-saida.jrxml",
+            "reports/conferencia-estoque.jrxml"
         };
 
         for (String template : templates) {
@@ -38,6 +39,23 @@ class OrdemServicoPdfTemplateTest {
                 assertNotNull(report);
             }
         }
+    }
+
+    @Test
+    void deveGerarPdfDeConferenciaDeEstoqueComJasper() {
+        EstoquePdfService estoquePdfService = new EstoquePdfService();
+        java.util.List<java.util.Map<String, Object>> produtos = new java.util.ArrayList<>();
+        java.util.Map<String, Object> p1 = new java.util.HashMap<>();
+        p1.put("idProduto", 1L);
+        p1.put("nome", "Controle PS4");
+        p1.put("categoria", "Acessorio");
+        p1.put("quantidadeEstoque", 10);
+        p1.put("estoqueMinimo", 2);
+        produtos.add(p1);
+
+        byte[] pdf = estoquePdfService.gerarPdf(produtos, null, "Tecnico Teste");
+        assertNotNull(pdf);
+        assertTrue(pdf.length > 100);
     }
 
     @Test

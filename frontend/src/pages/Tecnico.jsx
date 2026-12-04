@@ -11,8 +11,10 @@ import './tecnico-board.css';
 import StatusColumn from '../components/StatusColumn';
 import OSCard from '../components/OSCard';
 import WhatsAppOrderStatus from '../components/WhatsAppOrderStatus';
+import {WhatsAppHeaderStatus,WhatsAppStatusBanner} from '../components/WhatsAppStatusBanner';
 import ChecklistEntrada from '../components/ChecklistEntrada';
 import {serviceOrderStatusLabel} from '../utils/serviceOrderStatus';
+import {getWhatsAppHealth} from '../utils/whatsapp';
 
 
 const technicianName=name=>name==='Tecnico Padrao'?'Técnico Padrão':name;
@@ -25,7 +27,7 @@ const isControlEquipment=equipamento=>{
   return text.includes('controle')||text.includes('dualsense')||text.includes('dualshock')||text.includes('joy-con')||text.includes('gamepad');
 };
 
-function Icon({name}){return <svg viewBox="0 0 24 24" width="21" height="21" fill="none" stroke="currentColor" strokeWidth="1.7" strokeLinecap="round" strokeLinejoin="round" aria-hidden="true">{name==='box'?<><path d="m12 3 9 5-9 5-9-5 9-5Zm-9 5v10l9 5 9-5V8M12 13v10"/></>:name==='search'?<><circle cx="10" cy="10" r="6"/><path d="m15 15 5 5"/></>:name==='check'?<path d="m5 12 4 4L19 6"/>:name==='refresh'?<path d="M4 10a8 8 0 1 1 1 7M4 4v6h6"/>:name==='back'?<path d="M20 12H4m6-6-6 6 6 6"/>:<><rect x="5" y="4" width="14" height="17" rx="2"/><path d="M9 3h6v4H9zM9 12h6m-6 4h4"/></>}</svg>}
+function Icon({name}){return <svg viewBox="0 0 24 24" width="21" height="21" fill="none" stroke="currentColor" strokeWidth="1.7" strokeLinecap="round" strokeLinejoin="round" aria-hidden="true">{name==='box'?<><path d="m12 3 9 5-9 5-9-5 9-5Zm-9 5v10l9 5 9-5V8M12 13v10"/></>:name==='search'?<><circle cx="10" cy="10" r="6"/><path d="m15 15 5 5"/></>:name==='check'?<path d="m5 12 4 4L19 6"/>:name==='refresh'?<path d="M4 10a8 8 0 1 1 1 7M4 4v6h6"/>:name==='back'?<path d="M20 12H4m6-6-6 6 6 6"/>:name==='printer'?<><polyline points="6 9 6 2 18 2 18 9"/><path d="M6 18H4a2 2 0 0 1-2-2v-5a2 2 0 0 1 2-2h16a2 2 0 0 1 2 2v5a2 2 0 0 1-2 2h-2"/><rect x="6" y="14" width="12" height="8"/></>:<><rect x="5" y="4" width="14" height="17" rx="2"/><path d="M9 3h6v4H9zM9 12h6m-6 4h4"/></>}</svg>}
 
 export default function TecnicoPage({user,onLogout,themeMode,onToggleTheme}){
  const [tab,setTab]=useState('ordens'),[orders,setOrders]=useState([]),[stock,setStock]=useState([]),[query,setQuery]=useState(''),[mobileStatus,setMobileStatus]=useState('budget');
@@ -33,6 +35,9 @@ export default function TecnicoPage({user,onLogout,themeMode,onToggleTheme}){
  const [loading,setLoading]=useState(true),[saving,setSaving]=useState(false),[readyConfirm,setReadyConfirm]=useState(false),[conflict,setConflict]=useState(false);
  const [nextStatus,setNextStatus]=useState('');
  const [whatsappRefresh,setWhatsappRefresh]=useState(0);
+ const [whatsappStatus,setWhatsappStatus]=useState(null);
+ const [whatsappStatusError,setWhatsappStatusError]=useState('');
+ const [whatsappStatusLoading,setWhatsappStatusLoading]=useState(false);
  const [savingAction,setSavingAction]=useState('');
  const requestId=useRef(0), detailRequestId=useRef(0), feedbackRef=useRef(null), searchRef=useRef(null);
  const dirty=selected&&form&&['diagnostico','servicoRealizado','valorServico','valorServicoPrazo','parcelasPrazo','observacoes'].some(k=>String(form[k]??'')!==String(selected[k]??''));
@@ -40,7 +45,26 @@ export default function TecnicoPage({user,onLogout,themeMode,onToggleTheme}){
  useEffect(()=>{const handler=e=>{if(dirty){e.preventDefault();e.returnValue=''}};window.addEventListener('beforeunload',handler);return()=>window.removeEventListener('beforeunload',handler)},[dirty]);
  useEffect(()=>{if(notice)feedbackRef.current?.scrollIntoView({behavior:'smooth',block:'nearest'})},[notice]);
  useEffect(()=>{const t=setInterval(()=>refresh(true),30000);return()=>clearInterval(t)},[]);
+ useEffect(()=>{
+  checkWhatsAppStatus(true);
+  const t=setInterval(()=>checkWhatsAppStatus(true),20000);
+  const onFocus=()=>checkWhatsAppStatus(true);
+  window.addEventListener('focus',onFocus);
+  return()=>{clearInterval(t);window.removeEventListener('focus',onFocus)};
+ },[]);
  useEffect(()=>{function focusSearch(e){const target=e.target;if(e.key==='/'&&!e.ctrlKey&&!e.metaKey&&!e.altKey&&!target?.closest('input,textarea,select,[contenteditable="true"]')){e.preventDefault();searchRef.current?.focus()}}window.addEventListener('keydown',focusSearch);return()=>window.removeEventListener('keydown',focusSearch)},[]);
+ async function checkWhatsAppStatus(silent=true){
+  if(!silent)setWhatsappStatusLoading(true);
+  try{
+   const data=await api.get('/tecnico/whatsapp/status');
+   setWhatsappStatus(data||null);
+   setWhatsappStatusError('');
+  }catch(e){
+   setWhatsappStatus(null);
+   if(e?.status===404){setWhatsappStatusError('')}
+   else{setWhatsappStatusError(e.message||'Não foi possível verificar o status do WhatsApp.')}
+  }finally{if(!silent)setWhatsappStatusLoading(false)}
+ }
  async function refresh(silent=false){const id=++requestId.current;if(!silent){setLoading(true);setRefreshError('')}try{
   const [os,products]=await Promise.all([api.get('/tecnico/ordens-servico'),api.get('/tecnico/estoque')]);
   if(id!==requestId.current)return;setOrders(os);setStock(products);setRefreshError('');
@@ -91,7 +115,12 @@ export default function TecnicoPage({user,onLogout,themeMode,onToggleTheme}){
  const notAuthorizedOrders=filterOrders(orders,query,'NAO_AUTORIZADO');
  const groups=groupBoardOrders(visibleOrders);
  const visibleStock=stock.filter(p=>normalizeSearch([p.nome,p.categoria,p.descricao].join(' ')).includes(normalizeSearch(query)));
+ const whatsappHealth=getWhatsAppHealth(whatsappStatus,whatsappStatusError);
  function change(k,v){setForm(f=>({...f,[k]:v}));setNotice('')}
+ function printStockReport(){
+  const url=api.fileUrl(`/tecnico/estoque/pdf${query?`?busca=${encodeURIComponent(query)}`:''}`);
+  window.open(url,'_blank','noopener,noreferrer');
+ }
  async function changeStatus(){
   if(saving||conflict||dirty)return;
   setSaving(true);setError('');setNotice('');
@@ -104,13 +133,16 @@ export default function TecnicoPage({user,onLogout,themeMode,onToggleTheme}){
   }catch(e){setError(e.message);if(e.status===409)setConflict(true)}finally{setSaving(false)}
  }
  return <div className={`technician-shell tm-${themeMode}`}><header className="tm-header"><div className="tm-header-inner"><div className="tm-brand"><img src={logo} alt="Ação Games"/></div>
- {!selected&&<label className="tm-search"><Icon name="search"/><span className="tm-sr">Pesquisar</span><input ref={searchRef} value={query} onChange={e=>setQuery(e.target.value)} placeholder={tab==='estoque'?'Buscar produto, peça ou categoria':'Buscar OS, cliente, aparelho ou série'}/><kbd>/</kbd></label>}
- <div className="tm-account"><button className="tm-theme" onClick={onToggleTheme} aria-label={themeMode==='light'?'Ativar tema escuro':'Ativar tema claro'}>{themeMode==='light'?'☾':'☀'}</button><UserMenu name={technicianName(user.nome||user.login)} profile="Técnico" onLogout={()=>{if(!dirty||window.confirm('Sair e descartar as alterações não salvas?'))onLogout()}}/></div></div>
+ {!selected&&<div style={{display:'flex',gap:'10px',alignItems:'center',flex:1,minWidth:0}}>
+   <label className="tm-search" style={{flex:1}}><Icon name="search"/><span className="tm-sr">Pesquisar</span><input ref={searchRef} value={query} onChange={e=>setQuery(e.target.value)} placeholder={tab==='estoque'?'Buscar produto, peça ou categoria':'Buscar OS, cliente, aparelho ou série'}/><kbd>/</kbd></label>
+   {tab==='estoque'&&<button type="button" className="tm-button tm-primary tm-stock-print-btn" onClick={printStockReport} title="Gerar relatório em PDF para conferência física no estoque" disabled={loading} style={{flexShrink:0}}><Icon name="printer"/>Gerar PDF</button>}
+ </div>}
+ <div className="tm-account"><WhatsAppHeaderStatus health={whatsappHealth} loading={whatsappStatusLoading} onClick={()=>checkWhatsAppStatus(false)}/><button className="tm-theme" onClick={onToggleTheme} aria-label={themeMode==='light'?'Ativar tema escuro':'Ativar tema claro'}>{themeMode==='light'?'☾':'☀'}</button><UserMenu name={technicianName(user.nome||user.login)} profile="Técnico" onLogout={()=>{if(!dirty||window.confirm('Sair e descartar as alterações não salvas?'))onLogout()}}/></div></div>
  <nav className="tm-tabs" aria-label="Área do técnico"><button className={tab==='ordens'?'active':''} onClick={()=>navigate('ordens')} disabled={saving}>Orçamentos</button><button className={tab==='entregues'?'active':''} onClick={()=>navigate('entregues')} disabled={saving}>Entregues</button><button className={tab==='nao-autorizados'?'active':''} onClick={()=>navigate('nao-autorizados')} disabled={saving}>Não autorizados</button><button className={tab==='estoque'?'active':''} onClick={()=>navigate('estoque')} disabled={saving}>Estoque</button></nav></header>
- <main className="tm-main">{refreshError&&<div className="tm-feedback tm-error" role="alert">{refreshError} Nova tentativa automática em até 30 segundos.</div>} {error&&<div className="tm-feedback tm-error" role="alert">{error}{conflict&&<button className="tm-button" onClick={()=>{if(!dirty||window.confirm('Recarregar e descartar os dados digitados?'))openOrder(selected.idOrdemServico)}}>Recarregar OS</button>}</div>}
+ <main className="tm-main"><WhatsAppStatusBanner health={whatsappHealth} loading={whatsappStatusLoading} onRefresh={()=>checkWhatsAppStatus(false)}/>{refreshError&&<div className="tm-feedback tm-error" role="alert">{refreshError} Nova tentativa automática em até 30 segundos.</div>} {error&&<div className="tm-feedback tm-error" role="alert">{error}{conflict&&<button className="tm-button" onClick={()=>{if(!dirty||window.confirm('Recarregar e descartar os dados digitados?'))openOrder(selected.idOrdemServico)}}>Recarregar OS</button>}</div>}
  {notice&&<div className="tm-feedback tm-success" role="status" ref={feedbackRef}>{notice}</div>}
  {loading&&<p className="tm-loading" role="status">Carregando dados do sistema…</p>}
- {!selected&&<>{tab==='ordens'?<><div className="mobile-status-segments" role="group" aria-label="Filtrar ordens por etapa">{groups.map(g=><button key={g.id} className={mobileStatus===g.id?'active':''} aria-pressed={mobileStatus===g.id} onClick={()=>setMobileStatus(g.id)}>{g.label}<span>{g.orders.length}</span></button>)}</div><div className="status-board" aria-label="Ordens de serviço por etapa">{groups.map(g=><StatusColumn key={g.id} group={g} active={mobileStatus===g.id} onOpen={openOrder} disabled={loading||saving}/>)}</div></>:tab==='entregues'?<section className="tm-delivered"><h1>Aparelhos entregues</h1><div className="tm-delivered-list">{deliveredOrders.map(o=><OSCard key={o.idOrdemServico} ordem={o} tone="ready" onOpen={openOrder} disabled={loading||saving} showDeliveryDate/>)}</div>{!loading&&!deliveredOrders.length&&<Empty>Nenhum aparelho entregue encontrado.</Empty>}</section>:tab==='nao-autorizados'?<section className="tm-delivered tm-not-authorized"><h1>Aparelhos não autorizados</h1><div className="tm-delivered-list">{notAuthorizedOrders.map(o=><OSCard key={o.idOrdemServico} ordem={o} tone="not-authorized" onOpen={openOrder} disabled={loading||saving}/>)}</div>{!loading&&!notAuthorizedOrders.length&&<Empty>Nenhum aparelho não autorizado encontrado.</Empty>}</section>:<div className="tm-stock">{visibleStock.map(p=><article key={p.idProduto} className="tm-stock-item"><span className="tm-stock-icon"><Icon name="box"/></span><div><span className="tm-category">{categoryName(p.categoria)}</span><h2>{p.nome}</h2>{p.descricao&&<p>{p.descricao}</p>}</div><div className={`tm-quantity ${p.quantidadeEstoque<=p.estoqueMinimo?'low':''}`}><strong>{p.quantidadeEstoque}</strong><span>em estoque</span><small>Mínimo: {p.estoqueMinimo}</small></div></article>)}{!loading&&!visibleStock.length&&<Empty>Nenhum produto encontrado.</Empty>}</div>}</>}
+ {!selected&&<>{tab==='ordens'?<><div className="mobile-status-segments" role="group" aria-label="Filtrar ordens por etapa">{groups.map(g=><button key={g.id} className={mobileStatus===g.id?'active':''} aria-pressed={mobileStatus===g.id} onClick={()=>setMobileStatus(g.id)}>{g.label}<span>{g.orders.length}</span></button>)}</div><div className="status-board" aria-label="Ordens de serviço por etapa">{groups.map(g=><StatusColumn key={g.id} group={g} active={mobileStatus===g.id} onOpen={openOrder} disabled={loading||saving}/>)}</div></>:tab==='entregues'?<section className="tm-delivered"><h1>Aparelhos entregues</h1><div className="tm-delivered-list">{deliveredOrders.map(o=><OSCard key={o.idOrdemServico} ordem={o} tone="ready" onOpen={openOrder} disabled={loading||saving} showDeliveryDate/>)}</div>{!loading&&!deliveredOrders.length&&<Empty>Nenhum aparelho entregue encontrado.</Empty>}</section>:tab==='nao-autorizados'?<section className="tm-delivered tm-not-authorized"><h1>Aparelhos não autorizados</h1><div className="tm-delivered-list">{notAuthorizedOrders.map(o=><OSCard key={o.idOrdemServico} ordem={o} tone="not-authorized" onOpen={openOrder} disabled={loading||saving}/>)}</div>{!loading&&!notAuthorizedOrders.length&&<Empty>Nenhum aparelho não autorizado encontrado.</Empty>}</section>:<div className="tm-stock-section"><div className="tm-stock-toolbar"><div className="tm-stock-toolbar-info"><h2>Conferência de Estoque</h2><p>{visibleStock.length} {visibleStock.length===1?'produto encontrado':'produtos encontrados'} {query?`para "${query}"`:'no catálogo'}</p></div><button type="button" className="tm-button tm-primary tm-stock-print-btn" onClick={printStockReport} title="Gerar relatório em PDF para conferência física no estoque" disabled={loading}><Icon name="printer"/>Gerar PDF de Conferência</button></div><div className="tm-stock">{visibleStock.map(p=><article key={p.idProduto} className="tm-stock-item"><span className="tm-stock-icon"><Icon name="box"/></span><div><span className="tm-category">{categoryName(p.categoria)}</span><h2>{p.nome}</h2>{p.descricao&&<p>{p.descricao}</p>}</div><div className={`tm-quantity ${p.quantidadeEstoque<=p.estoqueMinimo?'low':''}`}><strong>{p.quantidadeEstoque}</strong><span>em estoque</span><small>Mínimo: {p.estoqueMinimo}</small></div></article>)}{!loading&&!visibleStock.length&&<Empty>Nenhum produto encontrado.</Empty>}</div></div>}</>}
  {selected&&form&&<><button className="tm-back" onClick={()=>{if(leave())refresh()}} disabled={saving}><Icon name="back"/>Voltar para os orçamentos</button><section className="tm-detail"><div className="tm-detail-heading"><div><span className="tm-eyebrow">OS #{String(selected.idOrdemServico).padStart(4,'0')} · Aparelho</span><h2>{selected.clienteNome}</h2></div><ServiceOrderStatusBadge status={selected.status}/></div><dl><div><dt>Equipamento</dt><dd>{selected.equipamento}</dd></div><div><dt>Entrada</dt><dd>{date(selected.dataEntrada)}</dd></div>{!isControlEquipment(selected.equipamento)&&<div><dt>Número de série</dt><dd>{selected.numeroSerie||'Não informado'}</dd></div>}<div><dt>Cor</dt><dd>{selected.cor||'Não informada'}</dd></div></dl><div className="tm-reported"><strong>Problema relatado pelo cliente</strong><p>{selected.problemaRelatado}</p></div>{!isControlEquipment(selected.equipamento)&&selected.checklistEntrada?<ChecklistEntrada value={selected.checklistEntrada} readOnly />:null}<WhatsAppOrderStatus orderId={selected.idOrdemServico} refreshKey={whatsappRefresh} readOnly compact/></section>
  {!['ENTREGUE','CANCELADO','NAO_AUTORIZADO'].includes(selected.status)&&<section className="tm-detail tm-status-edit"><label htmlFor="tecnico-status">Status do aparelho</label><div><select id="tecnico-status" value={nextStatus} onChange={e=>setNextStatus(e.target.value)} disabled={saving||conflict}>{['RECEBIDO','EM_ANALISE','AGUARDANDO_APROVACAO','APROVADO','NAO_AUTORIZADO','EM_MANUTENCAO','PRONTO'].map(s=><option key={s} value={s}>{statusName(s)}</option>)}</select><button className="tm-button tm-primary" onClick={changeStatus} disabled={saving||conflict||dirty||nextStatus===selected.status}>Salvar status</button></div>{dirty&&<p>Salve ou descarte as alterações do orçamento antes de mudar o status.</p>}</section>}
  <section className="tm-detail"><div className="tm-detail-heading"><div><span className="tm-eyebrow">Avaliação técnica</span><h2>{canBudget(selected.status)?'Registrar orçamento':'Orçamento registrado'}</h2></div></div>

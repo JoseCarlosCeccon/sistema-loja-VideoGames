@@ -1,5 +1,7 @@
 $ErrorActionPreference = "Stop"
 
+$env:PATH = [System.Environment]::GetEnvironmentVariable("Path","Machine") + ";" + [System.Environment]::GetEnvironmentVariable("Path","User")
+
 $Root = Split-Path -Parent (Split-Path -Parent $MyInvocation.MyCommand.Path)
 $FrontendDir = Join-Path $Root "frontend"
 $LogDir = Join-Path $Root "logs"

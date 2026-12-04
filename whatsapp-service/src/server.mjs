@@ -15,6 +15,34 @@ import {
 const DEFAULT_USER_AGENT =
     'Mozilla/5.0 (Windows NT 10.0; Win64; x64) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/131.0.0.0 Safari/537.36';
 
+export function isDetachedBrowserError(err) {
+    const msg = String(err?.message || err || '');
+    return /detached Frame|Execution context was destroyed|Target closed|Session closed|Protocol error|Browser has been closed|Connection closed|page has been closed/i.test(msg);
+}
+
+async function safeDestroyClient(client) {
+    if (!client) return;
+    try {
+        if (typeof client.removeAllListeners === 'function') {
+            client.removeAllListeners();
+        }
+    } catch {}
+    try {
+        if (typeof client.destroy === 'function') {
+            await Promise.race([
+                client.destroy(),
+                new Promise(resolve => setTimeout(resolve, 4000))
+            ]);
+        }
+    } catch {}
+    try {
+        const proc = client.pupBrowser?.process?.();
+        if (proc && !proc.killed) {
+            proc.kill();
+        }
+    } catch {}
+}
+
 export function detectBrowserExecutable(explicitPath = '') {
     const candidates = [explicitPath].filter(Boolean);
 
@@ -87,7 +115,8 @@ export function createWhatsAppApp({
     env = process.env,
     queueFile = path.resolve('data', 'queue.db'),
     templatesFile = new URL('../templates.json', import.meta.url),
-    clientFactory = null
+    clientFactory = null,
+    reconnectWaitMs = 12000
 } = {}) {
     const secret = env.WHATSAPP_SECRET || '';
     if (secret.length < 32) {
@@ -136,12 +165,123 @@ export function createWhatsAppApp({
         connected: false,
         accountOK: false,
         qrPending: false,
+        restarting: false,
         sendToCustomers,
         senderPhone: null,
         lastError: expectedSenderError || testRecipientError || null,
         client: null,
         busy: false
     };
+
+    let closed = false;
+    let restartPromise = null;
+    let readyWaiters = [];
+    let lastHealthTickAt = Date.now();
+    let lastProbeAt = 0;
+
+    function notifyStateWaiters() {
+        const waiters = readyWaiters;
+        readyWaiters = [];
+        for (const resolve of waiters) {
+            try {
+                resolve(Boolean(state.connected && state.accountOK));
+            } catch {}
+        }
+    }
+
+    function waitForReady(timeoutMs = reconnectWaitMs) {
+        if (state.connected && state.accountOK && state.client) {
+            return Promise.resolve(true);
+        }
+        if (timeoutMs <= 0 || state.qrPending || closed) {
+            return Promise.resolve(false);
+        }
+        return new Promise(resolve => {
+            const timer = setTimeout(() => {
+                readyWaiters = readyWaiters.filter(fn => fn !== done);
+                resolve(Boolean(state.connected && state.accountOK));
+            }, timeoutMs);
+            function done() {
+                clearTimeout(timer);
+                resolve(Boolean(state.connected && state.accountOK));
+            }
+            readyWaiters.push(done);
+        });
+    }
+
+    function restartClient(reason = '') {
+        if (dryRun || closed) {
+            return Promise.resolve(false);
+        }
+        if (restartPromise) {
+            return restartPromise;
+        }
+        restartPromise = (async () => {
+            state.restarting = true;
+            state.connected = false;
+            state.accountOK = false;
+            state.qrPending = false;
+            state.lastError = reason
+                ? `Reconectando sessão do WhatsApp Web (${reason})...`
+                : 'Reconectando sessão do WhatsApp Web...';
+            console.log(state.lastError);
+
+            const previous = state.client;
+            state.client = null;
+            await safeDestroyClient(previous);
+            if (!clientFactory) {
+                await new Promise(resolve => setTimeout(resolve, 400));
+            }
+            if (!closed) {
+                await initClient();
+            }
+            return Boolean(state.connected && state.accountOK);
+        })().finally(() => {
+            state.restarting = false;
+            restartPromise = null;
+            notifyStateWaiters();
+        });
+        return restartPromise;
+    }
+
+    async function checkClientHealth({ forceProbe = false } = {}) {
+        const now = Date.now();
+        const elapsed = now - lastHealthTickAt;
+        lastHealthTickAt = now;
+        const wokeFromSleep = elapsed > 30000;
+
+        if (dryRun || closed || state.busy || state.restarting || state.qrPending || !state.client || !state.connected) {
+            return;
+        }
+
+        if (state.client.pupBrowser?.isConnected?.() === false || state.client.pupPage?.isClosed?.() === true) {
+            await restartClient('navegador desconectado');
+            return;
+        }
+
+        if (!forceProbe && !wokeFromSleep && (now - lastProbeAt) < 45000) {
+            return;
+        }
+
+        const probeFn = typeof state.client.getState === 'function'
+            ? () => state.client.getState()
+            : (typeof state.client.getWWebVersion === 'function' ? () => state.client.getWWebVersion() : null);
+        if (!probeFn) {
+            return;
+        }
+
+        lastProbeAt = now;
+        try {
+            await Promise.race([
+                probeFn(),
+                new Promise((_, reject) => setTimeout(() => reject(new Error('Healthcheck timeout')), 6000))
+            ]);
+        } catch (err) {
+            if (isDetachedBrowserError(err) || wokeFromSleep) {
+                await restartClient(wokeFromSleep ? 'retorno de suspensão do sistema' : 'aba do WhatsApp Web desconectada');
+            }
+        }
+    }
 
     function getTemplates() {
         cachedTemplates = loadTemplates(templatesFile, cachedTemplates);
@@ -204,6 +344,10 @@ export function createWhatsAppApp({
             return { httpStatus: 422, body: { status: 'BLOQUEADO', error: policy.reason } };
         }
 
+        if (state.restarting) {
+            await waitForReady(reconnectWaitMs);
+        }
+
         if (!state.client || !state.connected) {
             const errMsg = state.lastError || 'WhatsApp Web não está conectado no serviço local.';
             queue.completeSend(event.key, 'FALHA', null, errMsg);
@@ -220,9 +364,27 @@ export function createWhatsAppApp({
         try {
             resolvedWid = await resolveRecipientWid(state.client, phone);
         } catch (err) {
-            const errMsg = `Falha ao validar número no WhatsApp Web: ${err?.message || 'erro desconhecido'}`;
-            queue.completeSend(event.key, 'FALHA', null, errMsg);
-            return { httpStatus: 503, body: { status: 'FALHA', error: errMsg } };
+            if (isDetachedBrowserError(err)) {
+                void restartClient('aba do WhatsApp Web desconectada');
+                const recovered = await waitForReady(reconnectWaitMs);
+                if (recovered && state.client && state.connected && state.accountOK) {
+                    try {
+                        resolvedWid = await resolveRecipientWid(state.client, phone);
+                    } catch (retryErr) {
+                        const errMsg = `Falha ao validar número no WhatsApp Web após reconexão: ${retryErr?.message || 'erro desconhecido'}`;
+                        queue.completeSend(event.key, 'FALHA', null, errMsg);
+                        return { httpStatus: 503, body: { status: 'FALHA', error: errMsg } };
+                    }
+                } else {
+                    const errMsg = state.lastError || 'Sessão do WhatsApp Web estava travada e está reconectando automaticamente.';
+                    queue.completeSend(event.key, 'FALHA', null, errMsg);
+                    return { httpStatus: 503, body: { status: 'FALHA', error: errMsg } };
+                }
+            } else {
+                const errMsg = `Falha ao validar número no WhatsApp Web: ${err?.message || 'erro desconhecido'}`;
+                queue.completeSend(event.key, 'FALHA', null, errMsg);
+                return { httpStatus: 503, body: { status: 'FALHA', error: errMsg } };
+            }
         }
 
         if (!resolvedWid) {
@@ -240,6 +402,9 @@ export function createWhatsAppApp({
                 body: { accepted: true, status: 'ENVIADO', messageId, key: event.key }
             };
         } catch (err) {
+            if (isDetachedBrowserError(err)) {
+                void restartClient('conexão do navegador perdida durante envio');
+            }
             const errMsg = `Envio interrompido durante a transmissão (${err?.message || 'erro'}). Confira o WhatsApp Web antes de reenviar.`;
             queue.completeSend(event.key, 'INCERTO', null, errMsg);
             return { httpStatus: 504, body: { status: 'INCERTO', error: errMsg } };
@@ -247,7 +412,8 @@ export function createWhatsAppApp({
     }
 
     async function processAsyncQueueTick() {
-        if (dryRun || state.busy || !state.connected || !state.accountOK) return;
+        await checkClientHealth();
+        if (dryRun || state.busy || state.restarting || !state.connected || !state.accountOK) return;
         state.busy = true;
         let job;
         try {
@@ -258,7 +424,18 @@ export function createWhatsAppApp({
                 queue.finish(job.id, 'BLOQUEADO', null, policy.reason);
                 return;
             }
-            const resolvedWid = await resolveRecipientWid(state.client, job.event.phone);
+            let resolvedWid;
+            try {
+                resolvedWid = await resolveRecipientWid(state.client, job.event.phone);
+            } catch (err) {
+                if (isDetachedBrowserError(err)) {
+                    queue.completeSend(job.key, 'PENDENTE', null, 'Reconectando sessão do WhatsApp Web...');
+                    void restartClient('aba do WhatsApp Web desconectada');
+                    return;
+                }
+                queue.finish(job.id, 'FALHA', null, err?.message || 'Falha ao validar número');
+                return;
+            }
             if (!resolvedWid) {
                 queue.finish(job.id, 'BLOQUEADO', null, 'Número não possui conta ativa no WhatsApp.');
                 return;
@@ -266,6 +443,9 @@ export function createWhatsAppApp({
             const sent = await state.client.sendMessage(resolvedWid, renderMessage(job.event, getTemplates()), { sendSeen: false });
             queue.finish(job.id, 'ENVIADO', sent?.id?._serialized || null, null);
         } catch (err) {
+            if (isDetachedBrowserError(err)) {
+                void restartClient('conexão do navegador perdida durante envio');
+            }
             if (job) {
                 queue.finish(job.id, 'INCERTO', null, err?.message || 'Envio interrompido');
             }
@@ -364,11 +544,12 @@ export function createWhatsAppApp({
     });
 
     async function initClient() {
-        if (dryRun) {
+        if (dryRun || closed) {
             return;
         }
         if (clientFactory) {
             state.client = await clientFactory(state, { expectedSender, sameBrazilianPhone });
+            notifyStateWaiters();
             return;
         }
 
@@ -400,6 +581,7 @@ export function createWhatsAppApp({
             } catch {}
             console.log('Escaneie este QR no WhatsApp Business da loja (Aparelhos conectados):');
             qr.generate(value, { small: true });
+            notifyStateWaiters();
         });
 
         client.on('ready', () => {
@@ -417,6 +599,7 @@ export function createWhatsAppApp({
                 state.accountOK = false;
                 state.lastError = expectedSenderError;
                 console.log(expectedSenderError);
+                notifyStateWaiters();
                 return;
             }
 
@@ -424,6 +607,7 @@ export function createWhatsAppApp({
                 state.accountOK = false;
                 state.lastError = `WhatsApp conectado (${state.senderPhone || 'numero desconhecido'}), mas EXPECTED_SENDER não está configurado no .env.`;
                 console.log(state.lastError);
+                notifyStateWaiters();
                 return;
             }
 
@@ -435,6 +619,7 @@ export function createWhatsAppApp({
                 state.lastError = `Envio bloqueado: número conectado (${state.senderPhone}) difere de EXPECTED_SENDER (${expectedSender}).`;
                 console.log(state.lastError);
             }
+            notifyStateWaiters();
         });
 
         client.on('disconnected', reason => {
@@ -443,6 +628,7 @@ export function createWhatsAppApp({
             state.qrPending = false;
             state.lastError = `WhatsApp desconectado (${reason || 'sessão encerrada'}). Envios pausados.`;
             console.log(state.lastError);
+            notifyStateWaiters();
         });
 
         client.on('auth_failure', msg => {
@@ -451,6 +637,7 @@ export function createWhatsAppApp({
             state.qrPending = false;
             state.lastError = `Falha de autenticação (${msg || 'sessão inválida'}); reconecte a sessão.`;
             console.log(state.lastError);
+            notifyStateWaiters();
         });
 
         state.client = client;
@@ -461,6 +648,7 @@ export function createWhatsAppApp({
             state.accountOK = false;
             state.lastError = `Falha ao iniciar WhatsApp Web local: ${err?.message || err}`;
             console.error(state.lastError);
+            notifyStateWaiters();
         }
     }
 
@@ -469,13 +657,16 @@ export function createWhatsAppApp({
         queue,
         state,
         initClient,
+        restartClient,
+        checkClientHealth,
         dispatchEvent,
         processAsyncQueueTick,
         async close() {
+            closed = true;
+            notifyStateWaiters();
             server.close();
-            if (state.client && typeof state.client.destroy === 'function') {
-                await state.client.destroy().catch(() => {});
-            }
+            await safeDestroyClient(state.client);
+            state.client = null;
             queue.close();
         }
     };

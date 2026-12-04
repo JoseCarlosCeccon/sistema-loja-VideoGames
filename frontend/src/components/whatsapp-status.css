@@ -1,0 +1,192 @@
+.wa-status-pill {
+  display: inline-flex;
+  align-items: center;
+  gap: 7px;
+  height: 36px;
+  padding: 0 12px;
+  border-radius: 999px;
+  border: 1px solid rgba(148, 163, 184, 0.35);
+  background: rgba(148, 163, 184, 0.12);
+  color: inherit;
+  font-size: 0.8rem;
+  font-weight: 600;
+  line-height: 1;
+  cursor: pointer;
+  white-space: nowrap;
+  transition: background-color 140ms ease, border-color 140ms ease, transform 140ms ease;
+}
+
+.wa-status-pill:hover {
+  transform: translateY(-1px);
+}
+
+.wa-status-pill__dot {
+  width: 8px;
+  height: 8px;
+  border-radius: 999px;
+  flex-shrink: 0;
+  background: #94a3b8;
+}
+
+.wa-status-pill--ok {
+  border-color: rgba(22, 163, 74, 0.32);
+  background: rgba(22, 163, 74, 0.12);
+  color: #15803d;
+}
+
+.wa-status-pill--ok .wa-status-pill__dot {
+  background: #16a34a;
+}
+
+.wa-status-pill--warn {
+  border-color: rgba(217, 119, 6, 0.42);
+  background: rgba(245, 158, 11, 0.16);
+  color: #b45309;
+}
+
+.wa-status-pill--warn .wa-status-pill__dot {
+  background: #f59e0b;
+}
+
+.wa-status-pill--down {
+  border-color: rgba(220, 38, 38, 0.5);
+  background: rgba(239, 68, 68, 0.14);
+  color: #b91c1c;
+}
+
+.wa-status-pill--down .wa-status-pill__dot {
+  background: #ef4444;
+  box-shadow: 0 0 0 3px rgba(239, 68, 68, 0.25);
+}
+
+[data-theme="dark"] .wa-status-pill--ok,
+.technician-shell.tm-dark .wa-status-pill--ok {
+  color: #86efac;
+  border-color: rgba(34, 197, 94, 0.35);
+  background: rgba(34, 197, 94, 0.14);
+}
+
+[data-theme="dark"] .wa-status-pill--warn,
+.technician-shell.tm-dark .wa-status-pill--warn {
+  color: #fcd34d;
+  border-color: rgba(245, 158, 11, 0.42);
+  background: rgba(245, 158, 11, 0.16);
+}
+
+[data-theme="dark"] .wa-status-pill--down,
+.technician-shell.tm-dark .wa-status-pill--down {
+  color: #fca5a5;
+  border-color: rgba(239, 68, 68, 0.5);
+  background: rgba(239, 68, 68, 0.18);
+}
+
+.wa-alert-banner {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  justify-content: space-between;
+  gap: 12px 16px;
+  padding: 13px 16px;
+  margin-bottom: 16px;
+  border-radius: 12px;
+  border: 1px solid #f0b4b4;
+  background: #fff2f2;
+  color: #991b1b;
+}
+
+[data-theme="dark"] .wa-alert-banner,
+.technician-shell.tm-dark .wa-alert-banner {
+  border-color: rgba(239, 68, 68, 0.48);
+  background: rgba(185, 28, 28, 0.2);
+  color: #fecaca;
+}
+
+.wa-alert-banner__body {
+  display: flex;
+  align-items: flex-start;
+  gap: 10px;
+  min-width: 0;
+  flex: 1 1 320px;
+}
+
+.wa-alert-banner__icon {
+  flex-shrink: 0;
+  margin-top: 2px;
+  color: #dc2626;
+}
+
+[data-theme="dark"] .wa-alert-banner__icon,
+.technician-shell.tm-dark .wa-alert-banner__icon {
+  color: #f87171;
+}
+
+.wa-alert-banner__text {
+  display: grid;
+  gap: 3px;
+  font-size: 0.88rem;
+  line-height: 1.45;
+}
+
+.wa-alert-banner__text strong {
+  font-size: 0.92rem;
+}
+
+.wa-alert-banner__actions {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 8px;
+  align-items: center;
+}
+
+.wa-alert-banner__btn {
+  height: 34px;
+  padding: 0 12px;
+  border-radius: 8px;
+  border: 1px solid rgba(185, 28, 28, 0.35);
+  background: rgba(255, 255, 255, 0.72);
+  color: #991b1b;
+  font-size: 0.82rem;
+  font-weight: 600;
+  cursor: pointer;
+}
+
+.wa-alert-banner__btn:hover:not(:disabled) {
+  background: #ffffff;
+}
+
+.wa-alert-banner__btn--primary {
+  background: #dc2626;
+  border-color: #dc2626;
+  color: #ffffff;
+}
+
+.wa-alert-banner__btn--primary:hover:not(:disabled) {
+  background: #b91c1c;
+}
+
+.wa-alert-banner__btn:disabled {
+  opacity: 0.6;
+  cursor: not-allowed;
+}
+
+[data-theme="dark"] .wa-alert-banner__btn,
+.technician-shell.tm-dark .wa-alert-banner__btn {
+  background: rgba(15, 23, 42, 0.45);
+  border-color: rgba(248, 113, 113, 0.45);
+  color: #fecaca;
+}
+
+[data-theme="dark"] .wa-alert-banner__btn--primary,
+.technician-shell.tm-dark .wa-alert-banner__btn--primary {
+  background: #dc2626;
+  border-color: #ef4444;
+  color: #ffffff;
+}
+
+@media (max-width: 720px) {
+  .wa-status-pill {
+    padding: 0 9px;
+    font-size: 0.74rem;
+    height: 34px;
+  }
+}
