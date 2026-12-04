@@ -91,6 +91,10 @@ public class WhatsAppOutbox implements CommandLineRunner {
     }
 
     public Map<String, Object> register(OrdemServico os) {
+        return register(os, null);
+    }
+
+    public Map<String, Object> register(OrdemServico os, String customMessage) {
         if (!enabled || os == null || os.getCliente() == null || os.getEquipamento() == null) {
             return null;
         }
@@ -146,6 +150,12 @@ public class WhatsAppOutbox implements CommandLineRunner {
                 payload.put("valor_prazo", valorPrazo);
                 payload.put("parcelas", String.valueOf(parcelas));
                 payload.put("observacoes", safeTrim(os.getObservacoes()));
+
+                String cleanedCustom = safeTrim(customMessage);
+                if (!cleanedCustom.isEmpty()) {
+                    dedup.put("mensagemPersonalizada", cleanedCustom);
+                    payload.put("mensagemPersonalizada", cleanedCustom);
+                }
             } else {
                 payload.put("diagnostico", "");
                 payload.put("servico", "");
@@ -421,6 +431,7 @@ public class WhatsAppOutbox implements CommandLineRunner {
         result.put("maxAttempts", Integer.valueOf(maxAttempts));
         result.put("providerStatus", providerStatus);
         result.put("summary", contagem);
+        result.put("templates", renderer.templates());
         return result;
     }
 

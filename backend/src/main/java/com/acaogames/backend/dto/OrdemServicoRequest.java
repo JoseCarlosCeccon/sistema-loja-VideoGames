@@ -4,6 +4,7 @@ import java.math.BigDecimal;
 import java.time.LocalDate;
 import javax.validation.constraints.NotBlank;
 import javax.validation.constraints.NotNull;
+import javax.validation.constraints.Size;
 
 public class OrdemServicoRequest {
 
@@ -31,6 +32,8 @@ public class OrdemServicoRequest {
     private String observacoes;
     private String checklistEntrada;
     private Boolean notificarCliente;
+    @Size(max = 4000)
+    private String mensagemPersonalizada;
 
     public Long getIdCliente() {
         return idCliente;
@@ -166,5 +169,13 @@ public class OrdemServicoRequest {
 
     public void setNotificarCliente(Boolean notificarCliente) {
         this.notificarCliente = notificarCliente;
+    }
+
+    public String getMensagemPersonalizada() {
+        return mensagemPersonalizada;
+    }
+
+    public void setMensagemPersonalizada(String mensagemPersonalizada) {
+        this.mensagemPersonalizada = mensagemPersonalizada;
     }
 }

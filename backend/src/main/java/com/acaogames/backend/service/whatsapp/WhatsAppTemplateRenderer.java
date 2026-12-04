@@ -57,6 +57,10 @@ public class WhatsAppTemplateRenderer {
         return marca + " " + modelo;
     }
 
+    public Map<String, String> templates() {
+        return loadTemplates();
+    }
+
     public String render(Map<String, Object> event) {
         return render(event, ZonedDateTime.now(BRASILIA));
     }
@@ -71,6 +75,11 @@ public class WhatsAppTemplateRenderer {
             template = templates.getOrDefault("PRONTO", DEFAULT_PRONTO_TEMPLATE);
         } else {
             throw new IllegalArgumentException("Tipo de aviso WhatsApp invalido: " + type);
+        }
+
+        String customMessage = trim(stringValue(event.get("mensagemPersonalizada")));
+        if (!customMessage.isEmpty()) {
+            return customMessage;
         }
 
         String saudacao = greetingFor(agora);

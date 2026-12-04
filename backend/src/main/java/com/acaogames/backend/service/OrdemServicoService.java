@@ -114,7 +114,7 @@ public class OrdemServicoService {
         }
         if ("AGUARDANDO_APROVACAO".equals(salva.getStatus())) {
             if (request != null && Boolean.TRUE.equals(request.getNotificarCliente())) {
-                whatsAppOutbox.register(salva);
+                whatsAppOutbox.register(salva, request.getMensagemPersonalizada());
             }
             return;
         }

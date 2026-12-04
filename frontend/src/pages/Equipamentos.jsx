@@ -7,8 +7,10 @@ import ServiceOrderStatusBadge from "../components/ServiceOrderStatusBadge";
 import SortableHeader from "../components/SortableHeader";
 import WhatsAppModal from "../components/WhatsAppModal";
 import WhatsAppOrderStatus from "../components/WhatsAppOrderStatus";
+import WhatsAppBudgetPreview from "../components/WhatsAppBudgetPreview";
 import ChecklistEntrada from "../components/ChecklistEntrada";
 import { equipmentTypeIcon } from "../utils/entityIcons";
+import { renderOrcamentoPreview } from "../utils/whatsapp";
 import {
   canEditServiceOrder,
   canRegisterServiceOrderExit,
@@ -220,6 +222,10 @@ export default function EquipamentosPage({
   const [orderSort, setOrderSort] = useState({ sortBy: "entrada", sortOrder: "desc" });
   const [whatsappOpen, setWhatsappOpen] = useState(false);
   const [whatsappAlertCount, setWhatsappAlertCount] = useState(0);
+  const [whatsappOrcamentoTemplate, setWhatsappOrcamentoTemplate] = useState("");
+  const [customBudgetMessage, setCustomBudgetMessage] = useState("");
+  const [isBudgetMessageCustomized, setIsBudgetMessageCustomized] = useState(false);
+  const [budgetMessageStale, setBudgetMessageStale] = useState(false);
 
   const filteredOrders = sortRows(
     filterOrders(ordens, search),
@@ -301,6 +307,9 @@ export default function EquipamentosPage({
       ...orderToForm(ordem),
       status: "AGUARDANDO_APROVACAO"
     });
+    setCustomBudgetMessage("");
+    setIsBudgetMessageCustomized(false);
+    setBudgetMessageStale(false);
     setOrderModalMode("budget");
     setOrderDetailsOpen(false);
     setOrderModalOpen(true);
@@ -346,6 +355,13 @@ export default function EquipamentosPage({
       ...current,
       [field]: value
     }));
+    if (
+      orderModalMode === "budget"
+      && isBudgetMessageCustomized
+      && ["diagnostico", "servicoRealizado", "valorServico", "valorServicoPrazo", "parcelasPrazo", "observacoes"].includes(field)
+    ) {
+      setBudgetMessageStale(true);
+    }
   }
 
   async function handleOrderSubmit(event, notifyClient = false) {
@@ -369,6 +385,22 @@ export default function EquipamentosPage({
       payload.status = "AGUARDANDO_APROVACAO";
       payload.dataSaida = selectedOrder?.dataSaida || null;
       payload.notificarCliente = Boolean(notifyClient);
+      const defaultMsg = renderOrcamentoPreview({
+        osId: selectedOrder?.idOrdemServico,
+        clienteNome: selectedOrder?.cliente?.nome,
+        equipamento: eq,
+        diagnostico: orderForm.diagnostico,
+        servicoRealizado: orderForm.servicoRealizado,
+        valorServico: orderForm.valorServico,
+        valorServicoPrazo: orderForm.valorServicoPrazo,
+        parcelasPrazo: orderForm.parcelasPrazo,
+        observacoes: orderForm.observacoes,
+        template: whatsappOrcamentoTemplate
+      });
+      const customTrimmed = isBudgetMessageCustomized ? customBudgetMessage.trim() : "";
+      payload.mensagemPersonalizada = notifyClient && customTrimmed && customTrimmed !== defaultMsg.trim()
+        ? customTrimmed
+        : null;
     } else if (orderModalMode === "authorization") {
       payload.status = "APROVADO";
       payload.dataSaida = selectedOrder?.dataSaida || null;
@@ -404,6 +436,9 @@ export default function EquipamentosPage({
       setOrderModalOpen(false);
       setOrderForm(createEmptyOrderForm());
       setSelectedOrder(null);
+      setCustomBudgetMessage("");
+      setIsBudgetMessageCustomized(false);
+      setBudgetMessageStale(false);
       await refreshData({ silent: true });
     } catch (error) {
       notify({
@@ -454,6 +489,7 @@ export default function EquipamentosPage({
       const status = await api.get("/whatsapp/status");
       const summary = status?.summary || {};
       setWhatsappAlertCount(Number(summary.FALHA || 0) + Number(summary.INCERTO || 0));
+      setWhatsappOrcamentoTemplate(status?.templates?.ORCAMENTO || "");
     } catch {
       setWhatsappAlertCount(0);
     }
@@ -728,6 +764,24 @@ export default function EquipamentosPage({
           onClose={closeOrderModal}
           onSubmit={handleOrderSubmit}
           onChange={updateOrderField}
+          whatsappTemplate={whatsappOrcamentoTemplate}
+          customMessage={customBudgetMessage}
+          isMessageCustomized={isBudgetMessageCustomized}
+          messageStale={budgetMessageStale}
+          onStartCustomize={(preview) => {
+            setCustomBudgetMessage(preview);
+            setIsBudgetMessageCustomized(true);
+            setBudgetMessageStale(false);
+          }}
+          onChangeCustomMessage={(val) => {
+            setCustomBudgetMessage(val);
+            setBudgetMessageStale(false);
+          }}
+          onResetDefaultMessage={() => {
+            setCustomBudgetMessage("");
+            setIsBudgetMessageCustomized(false);
+            setBudgetMessageStale(false);
+          }}
         />
       ) : null}
 
@@ -790,7 +844,26 @@ function Panel({ title, children }) {
   );
 }
 
-function OrderModal({ clientes, equipamentos, statuses, form, mode, selectedOrder, saving, savingAction = "save", onClose, onSubmit, onChange }) {
+function OrderModal({
+  clientes,
+  equipamentos,
+  statuses,
+  form,
+  mode,
+  selectedOrder,
+  saving,
+  savingAction = "save",
+  onClose,
+  onSubmit,
+  onChange,
+  whatsappTemplate,
+  customMessage,
+  isMessageCustomized,
+  messageStale,
+  onStartCustomize,
+  onChangeCustomMessage,
+  onResetDefaultMessage
+}) {
   const isCreate = mode === "create";
   const isBudget = mode === "budget";
   const isAuthorization = mode === "authorization";
@@ -814,6 +887,35 @@ function OrderModal({ clientes, equipamentos, statuses, form, mode, selectedOrde
     const eq = selectedOrder?.equipamento || equipamentos?.find((e) => String(e.idEquipamento) === String(form.idEquipamento));
     return isControlEquipment(eq);
   }, [selectedOrder, form.idEquipamento, equipamentos]);
+
+  const budgetPreview = useMemo(() => {
+    if (!isBudget) return "";
+    const eq = selectedOrder?.equipamento || equipamentos?.find((e) => String(e.idEquipamento) === String(form.idEquipamento));
+    return renderOrcamentoPreview({
+      osId: selectedOrder?.idOrdemServico,
+      clienteNome: selectedOrder?.cliente?.nome,
+      equipamento: eq,
+      diagnostico: form.diagnostico,
+      servicoRealizado: form.servicoRealizado,
+      valorServico: form.valorServico,
+      valorServicoPrazo: form.valorServicoPrazo,
+      parcelasPrazo: form.parcelasPrazo,
+      observacoes: form.observacoes,
+      template: whatsappTemplate
+    });
+  }, [
+    isBudget,
+    selectedOrder,
+    equipamentos,
+    form.idEquipamento,
+    form.diagnostico,
+    form.servicoRealizado,
+    form.valorServico,
+    form.valorServicoPrazo,
+    form.parcelasPrazo,
+    form.observacoes,
+    whatsappTemplate
+  ]);
 
   return (
     <div className="modal-backdrop" role="presentation">
@@ -988,6 +1090,21 @@ function OrderModal({ clientes, equipamentos, statuses, form, mode, selectedOrde
                 </label>
               </div>
             </fieldset>
+
+            {isBudget ? (
+              <div className="form-card--wide">
+                <WhatsAppBudgetPreview
+                  previewText={budgetPreview}
+                  customMessage={customMessage}
+                  isCustomized={isMessageCustomized}
+                  staleWarning={messageStale}
+                  disabled={saving}
+                  onStartCustomize={() => onStartCustomize(budgetPreview)}
+                  onChangeCustomMessage={onChangeCustomMessage}
+                  onResetDefault={onResetDefaultMessage}
+                />
+              </div>
+            ) : null}
           </div>
 
           <footer className="entry-modal__footer">

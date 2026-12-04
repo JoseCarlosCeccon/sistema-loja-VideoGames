@@ -62,6 +62,11 @@ export function renderMessage(e, t, agora = new Date()) {
 
     if (!defaults[e.type]) throw Error('Tipo de aviso invalido');
 
+    const customMessage = String(e.mensagemPersonalizada ?? '').trim();
+    if (customMessage) {
+        return customMessage;
+    }
+
     const obsRaw = String(e.observacoes ?? e.Observações ?? e.observacao ?? '').trim();
     const blocoObservacoes = obsRaw ? `Observações: ${obsRaw}\n\n` : '';
 

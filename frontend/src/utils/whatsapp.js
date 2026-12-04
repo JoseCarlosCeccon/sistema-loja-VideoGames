@@ -142,3 +142,117 @@ export function getWhatsAppHealth(statusData, fetchError = "") {
     alertCount
   };
 }
+
+export const DEFAULT_ORCAMENTO_TEMPLATE =
+  "{saudacao}, {cliente}! Aqui é da Ação Games🎮👾.\n" +
+  "O orçamento da OS #{os} ({equipamento}) está pronto:\n\n" +
+  "Serviço proposto: {servico}\n\n" +
+  "Valor do orçamento:\n" +
+  "R$ {valor_prazo} à prazo em até {parcelas}x\n" +
+  "R$ {valor_vista} à vista\n\n" +
+  "{bloco_observacoes}" +
+  "Diagnóstico: {diagnostico}\n" +
+  "Aguardamos seu retorno e estamos a disposição para qualquer dúvida🤜🤛!";
+
+export function getBrasiliaGreeting(date = new Date()) {
+  try {
+    const formatted = new Intl.DateTimeFormat("pt-BR", {
+      timeZone: "America/Sao_Paulo",
+      hour: "2-digit",
+      minute: "2-digit",
+      hourCycle: "h23"
+    }).format(date);
+    const [h, m] = formatted.split(":").map(Number);
+    const minutos = h * 60 + m;
+    if (minutos <= 720) return "Bom dia";
+    if (minutos <= 1110) return "Boa tarde";
+    return "Boa noite";
+  } catch {
+    const h = date.getHours();
+    if (h < 12) return "Bom dia";
+    if (h < 19) return "Boa tarde";
+    return "Boa noite";
+  }
+}
+
+export function formatWhatsAppEquipamento(equipamento) {
+  if (!equipamento) return "Aparelho";
+  if (typeof equipamento === "string") {
+    const parts = equipamento.split("·").map((s) => s.trim()).filter(Boolean);
+    if (parts.length >= 2) {
+      const [marca, ...rest] = parts;
+      const modelo = rest.join(" ");
+      if (!modelo) return marca || "Aparelho";
+      if (!marca || modelo.toLowerCase().startsWith(marca.toLowerCase())) {
+        return modelo;
+      }
+      return `${marca} ${modelo}`;
+    }
+    return equipamento.trim() || "Aparelho";
+  }
+  const marca = String(equipamento.marca || "").trim();
+  const modelo = String(equipamento.modelo || "").trim();
+  if (!modelo) return marca || "Aparelho";
+  if (!marca || modelo.toLowerCase().startsWith(marca.toLowerCase())) {
+    return modelo;
+  }
+  return `${marca} ${modelo}`;
+}
+
+export function formatWhatsAppCurrency(value) {
+  if (value === null || value === undefined || String(value).trim() === "") {
+    return "0,00";
+  }
+  const normalized = String(value).trim().replace(",", ".");
+  const numeric = Number(normalized);
+  if (Number.isNaN(numeric)) {
+    return "0,00";
+  }
+  return numeric.toFixed(2).replace(".", ",");
+}
+
+export function renderOrcamentoPreview({
+  osId,
+  clienteNome,
+  equipamento,
+  diagnostico,
+  servicoRealizado,
+  valorServico,
+  valorServicoPrazo,
+  parcelasPrazo,
+  observacoes,
+  template
+}) {
+  const activeTemplate = template && String(template).trim()
+    ? String(template)
+    : DEFAULT_ORCAMENTO_TEMPLATE;
+  const saudacao = getBrasiliaGreeting();
+  const hasPrazo = valorServicoPrazo !== null && valorServicoPrazo !== undefined && String(valorServicoPrazo).trim() !== "";
+  const valorVista = formatWhatsAppCurrency(valorServico);
+  const valorPrazo = formatWhatsAppCurrency(hasPrazo ? valorServicoPrazo : valorServico);
+  const parcelas = Number(parcelasPrazo) > 0 ? String(Number(parcelasPrazo)) : "5";
+  const obsRaw = String(observacoes || "").trim();
+  const blocoObservacoes = obsRaw ? `Observações: ${obsRaw}\n\n` : "";
+
+  const values = {
+    saudacao,
+    cliente: String(clienteNome || "").trim() || "Cliente",
+    os: osId != null ? String(osId) : "",
+    equipamento: formatWhatsAppEquipamento(equipamento),
+    diagnostico: String(diagnostico || "").trim(),
+    servico: String(servicoRealizado || "").trim(),
+    valor: valorVista,
+    valor_vista: valorVista,
+    valor_prazo: valorPrazo,
+    parcelas,
+    bloco_observacoes: blocoObservacoes,
+    observacoes: obsRaw,
+    "Observações": obsRaw,
+    observacao: obsRaw
+  };
+
+  return activeTemplate.replace(
+    /\{(saudacao|cliente|os|equipamento|diagnostico|servico|valor|valor_vista|valor_prazo|parcelas|bloco_observacoes|observacoes|Observações|observacao)\}/g,
+    (_, key) => values[key] ?? ""
+  );
+}

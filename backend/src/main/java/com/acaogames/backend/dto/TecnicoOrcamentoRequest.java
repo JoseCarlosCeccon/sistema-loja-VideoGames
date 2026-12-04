@@ -11,6 +11,7 @@ public class TecnicoOrcamentoRequest {
     @DecimalMin("0.00") @Digits(integer=8,fraction=2) private BigDecimal valorServicoPrazo;
     @Min(1) @Max(24) private Integer parcelasPrazo;
     @Size(max=5000) private String observacoes;
+    @Size(max=4000) private String mensagemPersonalizada;
     private Boolean notificarCliente;
     public String getVersao(){return versao;}
     public void setVersao(String v){versao=v;}
@@ -26,6 +27,8 @@ public class TecnicoOrcamentoRequest {
     public void setParcelasPrazo(Integer v){parcelasPrazo=v;}
     public String getObservacoes(){return observacoes;}
     public void setObservacoes(String v){observacoes=v;}
+    public String getMensagemPersonalizada(){return mensagemPersonalizada;}
+    public void setMensagemPersonalizada(String v){mensagemPersonalizada=v;}
     public Boolean getNotificarCliente(){return notificarCliente;}
     public void setNotificarCliente(Boolean v){notificarCliente=v;}
 }

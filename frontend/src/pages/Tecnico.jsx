@@ -11,10 +11,11 @@ import './tecnico-board.css';
 import StatusColumn from '../components/StatusColumn';
 import OSCard from '../components/OSCard';
 import WhatsAppOrderStatus from '../components/WhatsAppOrderStatus';
+import WhatsAppBudgetPreview from '../components/WhatsAppBudgetPreview';
 import {WhatsAppHeaderStatus,WhatsAppStatusBanner} from '../components/WhatsAppStatusBanner';
 import ChecklistEntrada from '../components/ChecklistEntrada';
 import {serviceOrderStatusLabel} from '../utils/serviceOrderStatus';
-import {getWhatsAppHealth} from '../utils/whatsapp';
+import {getWhatsAppHealth,renderOrcamentoPreview} from '../utils/whatsapp';
 
 
 const technicianName=name=>name==='Tecnico Padrao'?'Técnico Padrão':name;
@@ -39,6 +40,9 @@ export default function TecnicoPage({user,onLogout,themeMode,onToggleTheme}){
  const [whatsappStatusError,setWhatsappStatusError]=useState('');
  const [whatsappStatusLoading,setWhatsappStatusLoading]=useState(false);
  const [startingWhatsAppApi,setStartingWhatsAppApi]=useState(false);
+ const [customMessage,setCustomMessage]=useState('');
+ const [isMessageCustomized,setIsMessageCustomized]=useState(false);
+ const [messageStale,setMessageStale]=useState(false);
  const [savingAction,setSavingAction]=useState('');
  const requestId=useRef(0), detailRequestId=useRef(0), feedbackRef=useRef(null), searchRef=useRef(null);
  const dirty=selected&&form&&['diagnostico','servicoRealizado','valorServico','valorServicoPrazo','parcelasPrazo','observacoes'].some(k=>String(form[k]??'')!==String(selected[k]??''));
@@ -86,13 +90,15 @@ export default function TecnicoPage({user,onLogout,themeMode,onToggleTheme}){
  async function openOrder(id){const detailId=++detailRequestId.current;setLoading(true);setError('');setNotice('');try{
   const [os,events]=await Promise.all([api.get(`/tecnico/ordens-servico/${id}`),api.get(`/tecnico/ordens-servico/${id}/historico`)]);
   if(detailId!==detailRequestId.current)return;
-  setSelected(os);setNextStatus(os.status);setForm({diagnostico:os.diagnostico||'',servicoRealizado:os.servicoRealizado||'',valorServico:os.valorServico??'',valorServicoPrazo:os.valorServicoPrazo??'',parcelasPrazo:os.parcelasPrazo??5,observacoes:os.observacoes||''});setHistory(events);setConflict(false);setReadyConfirm(false);
+  setSelected(os);setNextStatus(os.status);setForm({diagnostico:os.diagnostico||'',servicoRealizado:os.servicoRealizado||'',valorServico:os.valorServico??'',valorServicoPrazo:os.valorServicoPrazo??'',parcelasPrazo:os.parcelasPrazo??5,observacoes:os.observacoes||''});setHistory(events);setConflict(false);setReadyConfirm(false);setCustomMessage('');setIsMessageCustomized(false);setMessageStale(false);
  }catch(e){if(detailId===detailRequestId.current)setError(e.message)}finally{if(detailId===detailRequestId.current)setLoading(false)}}
- function leave(){if(dirty&&!window.confirm('Descartar as alterações que ainda não foram salvas?'))return false;detailRequestId.current++;setSelected(null);setReadyConfirm(false);setConflict(false);return true}
+ function leave(){if(dirty&&!window.confirm('Descartar as alterações que ainda não foram salvas?'))return false;detailRequestId.current++;setSelected(null);setReadyConfirm(false);setConflict(false);setCustomMessage('');setIsMessageCustomized(false);setMessageStale(false);return true}
  function navigate(next){if(saving||!leave())return;setTab(next);setQuery('');setNotice('');refresh()}
  async function save(event,notificarCliente=false){if(event?.preventDefault)event.preventDefault();const formEl=event?.currentTarget?.form||event?.currentTarget;if(formEl?.reportValidity&&!formEl.reportValidity())return;if(saving||conflict)return;setSaving(true);setSavingAction(notificarCliente?'notify':'save');setError('');try{
-  const os=await api.post(`/tecnico/ordens-servico/${selected.idOrdemServico}/orcamento`,{...form,valorServico:Number(form.valorServico),versao:selected.versao,notificarCliente});
-  setSelected(os);setNextStatus(os.status);setForm({diagnostico:os.diagnostico||'',servicoRealizado:os.servicoRealizado||'',valorServico:os.valorServico??'',valorServicoPrazo:os.valorServicoPrazo??'',parcelasPrazo:os.parcelasPrazo??5,observacoes:os.observacoes||''});
+  const customTrimmed=isMessageCustomized?customMessage.trim():'';
+  const mensagemPersonalizada=notificarCliente&&customTrimmed&&customTrimmed!==budgetPreview.trim()?customTrimmed:null;
+  const os=await api.post(`/tecnico/ordens-servico/${selected.idOrdemServico}/orcamento`,{...form,valorServico:Number(form.valorServico),versao:selected.versao,notificarCliente,mensagemPersonalizada});
+  setSelected(os);setNextStatus(os.status);setForm({diagnostico:os.diagnostico||'',servicoRealizado:os.servicoRealizado||'',valorServico:os.valorServico??'',valorServicoPrazo:os.valorServicoPrazo??'',parcelasPrazo:os.parcelasPrazo??5,observacoes:os.observacoes||''});setCustomMessage('');setIsMessageCustomized(false);setMessageStale(false);
   if(notificarCliente){
     const envio = os.whatsappEnvio;
     if(envio && (envio.status === 'FALHA' || envio.status === 'BLOQUEADO')){
@@ -130,7 +136,8 @@ export default function TecnicoPage({user,onLogout,themeMode,onToggleTheme}){
  const groups=groupBoardOrders(visibleOrders);
  const visibleStock=stock.filter(p=>normalizeSearch([p.nome,p.categoria,p.descricao].join(' ')).includes(normalizeSearch(query)));
  const whatsappHealth=getWhatsAppHealth(whatsappStatus,whatsappStatusError);
- function change(k,v){setForm(f=>({...f,[k]:v}));setNotice('')}
+ const budgetPreview=selected&&form?renderOrcamentoPreview({osId:selected.idOrdemServico,clienteNome:selected.clienteNome,equipamento:selected.equipamento,diagnostico:form.diagnostico,servicoRealizado:form.servicoRealizado,valorServico:form.valorServico,valorServicoPrazo:form.valorServicoPrazo,parcelasPrazo:form.parcelasPrazo,observacoes:form.observacoes,template:whatsappStatus?.templates?.ORCAMENTO}):'';
+ function change(k,v){setForm(f=>({...f,[k]:v}));setNotice('');if(isMessageCustomized)setMessageStale(true)}
  function printStockReport(){
   const url=api.fileUrl(`/tecnico/estoque/pdf${query?`?busca=${encodeURIComponent(query)}`:''}`);
   window.open(url,'_blank','noopener,noreferrer');
@@ -161,6 +168,7 @@ export default function TecnicoPage({user,onLogout,themeMode,onToggleTheme}){
  {!['ENTREGUE','CANCELADO','NAO_AUTORIZADO'].includes(selected.status)&&<section className="tm-detail tm-status-edit"><label htmlFor="tecnico-status">Status do aparelho</label><div><select id="tecnico-status" value={nextStatus} onChange={e=>setNextStatus(e.target.value)} disabled={saving||conflict}>{['RECEBIDO','EM_ANALISE','AGUARDANDO_APROVACAO','APROVADO','NAO_AUTORIZADO','EM_MANUTENCAO','PRONTO'].map(s=><option key={s} value={s}>{statusName(s)}</option>)}</select><button className="tm-button tm-primary" onClick={changeStatus} disabled={saving||conflict||dirty||nextStatus===selected.status}>Salvar status</button></div>{dirty&&<p>Salve ou descarte as alterações do orçamento antes de mudar o status.</p>}</section>}
  <section className="tm-detail"><div className="tm-detail-heading"><div><span className="tm-eyebrow">Avaliação técnica</span><h2>{canBudget(selected.status)?'Registrar orçamento':'Orçamento registrado'}</h2></div></div>
  <form onSubmit={save}><fieldset disabled={!canBudget(selected.status)||saving||conflict} className="tm-fields"><label>Diagnóstico<textarea required maxLength={5000} rows={3} value={form.diagnostico} onChange={e=>change('diagnostico',e.target.value)} /></label><label>Serviço proposto<textarea required maxLength={5000} rows={3} value={form.servicoRealizado} onChange={e=>change('servicoRealizado',e.target.value)} /></label><label>Valor à vista (R$)<input type="number" inputMode="decimal" min="0" max="99999999.99" step="0.01" required value={form.valorServico} onChange={e=>change('valorServico',e.target.value)}/></label><label>Valor a prazo (R$)<input type="number" inputMode="decimal" min="0" max="99999999.99" step="0.01" placeholder={form.valorServico||'0.00'} value={form.valorServicoPrazo} onChange={e=>change('valorServicoPrazo',e.target.value)}/></label><label>Parcelas a prazo<select value={form.parcelasPrazo} onChange={e=>change('parcelasPrazo',Number(e.target.value))}>{[1,2,3,4,5,6,7,8,9,10,11,12].map(n=><option key={n} value={n}>em até {n}x</option>)}</select></label><label>Observações<textarea maxLength={5000} rows={3} value={form.observacoes} onChange={e=>change('observacoes',e.target.value)}/></label></fieldset>
+ {canBudget(selected.status)&&<WhatsAppBudgetPreview previewText={budgetPreview} customMessage={customMessage} isCustomized={isMessageCustomized} staleWarning={messageStale} disabled={saving||conflict} onStartCustomize={()=>{setCustomMessage(budgetPreview);setIsMessageCustomized(true);setMessageStale(false)}} onChangeCustomMessage={val=>{setCustomMessage(val);setMessageStale(false)}} onResetDefault={()=>{setCustomMessage('');setIsMessageCustomized(false);setMessageStale(false)}}/>}
  {canBudget(selected.status)&&<div className="tm-form-footer"><p>O orçamento fica aguardando aprovação no atendimento. Use "Salvar e avisar cliente" para enviar automaticamente pelo WhatsApp.</p><div style={{display:'flex',flexWrap:'wrap',gap:'10px'}}><button type="submit" className="tm-button tm-secondary" disabled={saving||conflict}>{saving&&savingAction==='save'?'Salvando…':'Salvar orçamento'}</button><button type="button" className="tm-button tm-primary" disabled={saving||conflict} onClick={e=>save(e,true)}><Icon name="check"/>{saving&&savingAction==='notify'?'Salvando e avisando…':'Salvar e avisar cliente'}</button></div></div>}</form>
  {canReady(selected.status)&&<div className="tm-ready"><Icon name="check"/><div><h3>Serviço concluído?</h3><p>Marque o aparelho como pronto para o atendimento organizar a retirada.</p></div>{!readyConfirm?<button className="tm-button tm-primary" disabled={saving||conflict} onClick={()=>setReadyConfirm(true)}>Marcar como pronto</button>:<div className="tm-ready-confirm"><p>Confirma que o aparelho foi reparado e testado?</p><div><button className="tm-button tm-secondary" onClick={()=>setReadyConfirm(false)} disabled={saving}>Cancelar</button><button className="tm-button tm-primary" onClick={markReady} disabled={saving}>{saving?'Salvando…':'Confirmar aparelho pronto'}</button></div></div>}</div>}
  {selected.status==='PRONTO'&&<div className="tm-feedback tm-success">Aparelho pronto. A entrega e o pagamento são registrados pelo atendimento.</div>}</section>

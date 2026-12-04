@@ -78,7 +78,7 @@ public class TecnicoService {
         boolean notificarCliente=Boolean.TRUE.equals(r.getNotificarCliente());
         Map<String,Object> whatsappEnvio = null;
         if(notificarCliente) {
-            whatsappEnvio = whatsAppOutbox.register(ordem(id));
+            whatsappEnvio = whatsAppOutbox.register(ordem(id), r.getMensagemPersonalizada());
         }
         Map<String,Object> result=buscar(id);
         if(whatsappEnvio != null) {

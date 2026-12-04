@@ -330,3 +330,27 @@ test('reconecta automaticamente quando aba do WhatsApp Web perde o frame (detach
         await app.close();
     }
 });
+
+test('renderMessage respeita mensagemPersonalizada quando informada', () => {
+    const custom = 'Olá João! Mensagem personalizada do orçamento OS #55.';
+    assert.equal(
+        renderMessage({ type: 'ORCAMENTO', os: 55, cliente: 'João', mensagemPersonalizada: custom }, {}),
+        custom
+    );
+    const fallback = renderMessage(
+        {
+            type: 'ORCAMENTO',
+            os: 55,
+            cliente: 'João',
+            equipamento: 'PS5',
+            diagnostico: 'HDMI',
+            servico: 'Troca HDMI',
+            valor: '200,00',
+            mensagemPersonalizada: '   '
+        },
+        {},
+        new Date('2026-04-15T14:00:00Z')
+    );
+    assert.match(fallback, /OS #55/);
+    assert.match(fallback, /Troca HDMI/);
+});
